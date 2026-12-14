@@ -227,7 +227,7 @@ $$
 $$
 我们将这个近似梯度记为 $\hat{g}(\theta)$：
 $$
-\hat{g}(\theta)=\dfrac{1}{N}\sum\limits_{i=1}^{N}R(\tau^{(i)})\sum\limits_{t=0}^{T_i-1}\nabla_{\theta}\log \pi_{\theta}(a_{t}^{(i)}\mid s_{t}^{(i)})
+\hat{g}(\theta)=\dfrac{1}{N}\sum\limits_{i=1}^{N}R(\tau^{(i)})\sum\limits_{t=0}^{T_i-1}\nabla_{\theta}\log \pi_{\theta}(a_{t}^{(i)}\mid s_{t}^{(i)})\tag{3}
 $$
 得到梯度估计之后，我们就可以用梯度上升更新策略参数：
 $$
@@ -264,6 +264,26 @@ $$
 > 这意味着直接重复使用旧策略采样的数据会使上述梯度估计产生偏差。因此，标准 REINFORCE 算法属于 on-policy 算法，每次更新策略之后，通常需要重新与环境交互，采集符合当前策略分布的数据。
 
 ### 策略梯度的直观理解
+
+回顾式 $\ref{eq:3}$，我们已经得到了 REINFORCE 梯度，观察这个表达式，我们可以发现每个时间步对梯度的贡献都具有相同的结构：
+$$
+\underbrace{R(\tau)}_{\text{from environment}}\underbrace{\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t})}_{\text{from policy}}
+$$
+其中 $R(\tau)$ 由智能体与环境交互获得，描述这条轨迹最终取得的结果。$\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t})$ 由策略网络计算，描述改变策略参数对档期那动作选择概率的影响。
+
+为了能更加直观地考察这个梯度的作用，我们对问题进行简化。考虑一个只需要进行一次决策的强化学习问题：
+
+*智能体在固定状态 $s$ 下选择一个动作，环境根据动作返回一个奖励 $r$，随后交互结束。*
+
+我们暂时排除状态转移、折扣因子以及不同时间步之间的影响，专注于研究策略本身的学习过程。于是，式 $\ref{eq:3}$ 可以写成
+$$
+\hat{g}(\theta)=r\nabla_{\theta}\log \pi_{\theta}(a\mid s)
+$$
+
+> [!tip] 这个简单化的问题实际上就是**多臂老虎机**。
+
+#### 从监督学习的角度理解策略梯度
+
 
 
 ## Baseline 与 Advantage
