@@ -310,7 +310,7 @@ $$
 > $$
 > \mathcal{L}_{\text{CE}}(\boldsymbol{y},\boldsymbol{p})=-\sum\limits_{i=1}^{K}y_{i}\log p_{i}
 > $$
-> 为了观察这个损失函数如何影响神经网络的输出，我们对 logits 求梯度，可以得到
+> 为了观察这个损失函数如何影响神经网络的输出，我们对 logits 求梯度[^1]，可以得到
 > $$
 > \nabla_{z}\mathcal{L}_{\text{CE}}=\boldsymbol{p}-\boldsymbol{y}
 > $$
@@ -322,8 +322,14 @@ $$
 >
 > 从这个角度来理解监督学习，也就是**外部提供的标签确定了模型需要学习的目标分布，而目标分布与当前预测分布之间的差异为模型提供了参数更新的信号。**
 
-^[lce
+
 
 ## Baseline 与 Advantage
 
 ## 算法分析
+
+[^1]: 在实际训练中，我们需要更新的是神经网络的参数 $\theta$。基于链式法则，有
+	$$
+	\nabla_{\theta}\mathcal{L}=\left( \dfrac{\partial \boldsymbol{z}}{\partial \theta} \right) ^{\top}\nabla_{z}\mathcal{L}
+	$$
+	其中，$\nabla_{z}\mathcal{L}$ 描述损失函数对网络输出提供的梯度信号，而前面的雅可比矩阵则由具体的神经网络结构决定。因此，通过分析 logits 的梯度，我们可以暂时忽略具体的网络结构，直接观察不同学习方法向神经网络提供了什么样的训练信号。
