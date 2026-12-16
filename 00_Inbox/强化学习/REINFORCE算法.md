@@ -322,6 +322,19 @@ $$
 >
 > 从这个角度来理解监督学习，也就是**外部提供的标签确定了模型需要学习的目标分布，而目标分布与当前预测分布之间的差异为模型提供了参数更新的信号。**
 
+> [!tip] 关于 Softmax 与交叉熵损失的梯度推导
+> 这里展开推导一下交叉熵损失和 Softmax 一起使用时，我们可以得到的梯度。~~最终的结果是两个向量只差，非常神奇吧？~~
+> 
+> 回顾交叉熵损失函数的定义：
+> $$
+> \mathcal{L}_{\text{CE}}(\boldsymbol{y},\boldsymbol{p})=-\sum\limits_{i=1}^{K}y_{i}\log p_{i}
+> $$
+> 如果直接对模型的预测概率 $p_{i}$ 求偏导，可以得到
+> $$
+> \dfrac{\partial \mathcal{L}_{\text{CE}}}{\partial p_{i}}=-\dfrac{y_{i}}{p_{i}}
+> $$
+> 然而，在使用 Softmax 的分类网络中，预测概率 $\boldsymbol{p}$ 由网络输出的 logits $\boldsymbol{z}$ 经过 Softmax 函数计算得到。由于每个类别的预测概率都依赖于所有类别的 logits，因此在计算交叉熵关于 logits 的梯度时，还需要考虑 Softmax 函数的影响。
+
 现在，我们将强化学习中的策略网络视为一个分类器。对于给定状态 $s$，策略网络输出一个 $K$ 维的 logits 向量，并通过 Softmax 函数将其转换为动作的概率分布：
 $$
 p_{i}=\pi_{\theta}(a_{i}\mid s)=\dfrac{\exp(z_{i})}{\sum\limits_{j=1}^{K}\exp(z_{j})}
@@ -334,8 +347,54 @@ $$
 
 为了验证这一想法，我们仍然暂时忽略奖励的作用，首先考虑将采样动作作为标签进行监督学习会得到怎样的结果。假设智能体根据当前策略 $\pi_{\theta}(\cdot\mid s)$ 采样到了动作 $a_{k}$，我们使用 one-hot 向量 $\boldsymbol{e}_{k}$ 表示这个动作，其中
 $$
-(\boldsymbol{e}_{k})_{i}=case
+(\boldsymbol{e}_{k})_{i}=\begin{cases}
+1, & i=k \\
+0, & i\neq k
+\end{cases}
 $$
+将 $\boldsymbol{e}_{k}$ 作为监督学习中的类别标签，利用交叉熵损失衡量当前策略的输出与这个标签之间的差异，可以得到
+$$
+\begin{align}
+\mathcal{L}_{\text{CE}}(\boldsymbol{e}_{k},\boldsymbol{p})&=-\sum\limits_{i=1}^{K}(\boldsymbol{e}_{k})_{i}\log p_{i} \\
+&=-\log p_{k} \\
+&=-\log \pi_{\theta}(a_{k}\mid s)
+\end{align}
+$$
+如果我们像普通的监督学习任务一样，通过梯度下降来最小化这个交叉熵损失，那么对应的参数更新方向为
+$$
+\begin{align}
+-\nabla_{\theta}\mathcal{L}_{\text{CE}}&=-\nabla_{\theta}[-\log \pi_{\theta}(a_{k}\mid s)] \\
+&=\nabla_{\theta}\log \pi_{\theta}(a_{k}\mid s)
+\end{align}
+$$
+这里出现了一个非常有意思的结果。**当我们将策略自身采样得到的动作作为标签进行监督学习时，得到的参数更新方向恰好就是前面推导得到的策略梯度中由策略网络提供的部分。**
+
+重新引入环境提供的奖励 $r_{k}$，我们边可以将单步决策问题中的 REINFORCE 梯度估计写成
+$$
+\begin{align}
+\hat{g}(\theta)&=r_{k}\nabla_{\theta}\log \pi_{\theta}(a_{k}\mid s) \\
+&=-r_{k}\nabla_{\theta}\mathcal{L}_{\text{CE}}(\boldsymbol{e}_{k},\boldsymbol{p})
+\end{align}
+$$
+进一步地，利用前面得到的交叉熵关于 logits 的梯度公式，我们可以将监督学习和策略梯度的更新信号统一写为
+$$
+\begin{array}{cc}
+\text{监督学习} & \boldsymbol{y}-\boldsymbol{p} \\
+\text{策略梯度} & r_{k}(\boldsymbol{e}_{k}-\boldsymbol{p})
+\end{array}
+$$
+通过这个表达式，我们可以更加直观的理解 REINFORCE 的学习过程。
+- 在监督学习中，外部提供的标签 $\boldsymbol{y}$ 决定了模型需要学习的目标；
+- 在强化学习中，智能体首先根据当前策略采样一个动作，并将这个动作作为标签 $\boldsymbol{e}_{k}$，然后环境通过奖励 $r_{k}$ 对这个动作进行评价。
+	- 当奖励为正时，策略网络倾向于提高这个动作的选择概率；
+	- 当奖励为负时，策略网络倾向于降低这个动作的选择概率。
+	- 同时，奖励的绝对值决定了这个样本在这次梯度估计中的权重。
+
+因此，从单个样本的梯度形式来看，我们可以将 REINFORCE 理解为一种**使用自身采样结果作为标签、使用环境奖励作为权重的带权对数似然优化方法**。
+
+然而，这种理解也引入了一个新的问题。在监督学习中，外部提供的标签通常包含模型尚未掌握的信息，因此模型能够通过拟合这些标签来改善自身的预测。但是在 REINFORCE 中，我们用于训练的标签恰好来自模型自身的预测分布。
+
+如果我们暂时去掉环境提供的奖励，仅仅使用模型自身采样得到的结果作为标签进行训练，模型能够从中学习到新的信息吗？
 
 ## Baseline 与 Advantage
 
