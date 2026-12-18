@@ -322,9 +322,9 @@ $$
 >
 > 从这个角度来理解监督学习，也就是**外部提供的标签确定了模型需要学习的目标分布，而目标分布与当前预测分布之间的差异为模型提供了参数更新的信号。**
 
-> [!tip] 关于 Softmax 与交叉熵损失的梯度推导
-> 这里展开推导一下交叉熵损失和 Softmax 一起使用时，我们可以得到的梯度。~~最终的结果是两个向量只差，非常神奇吧？~~
-> 
+> [!tip]- 关于 Softmax 与交叉熵损失的梯度推导
+> 这里展开推导一下交叉熵损失和 Softmax 一起使用时，我们可以得到的梯度。~~最终的结果是两个向量之差，非常神奇吧？~~
+>
 > 回顾交叉熵损失函数的定义：
 > $$
 > \mathcal{L}_{\text{CE}}(\boldsymbol{y},\boldsymbol{p})=-\sum\limits_{i=1}^{K}y_{i}\log p_{i}
@@ -334,6 +334,32 @@ $$
 > \dfrac{\partial \mathcal{L}_{\text{CE}}}{\partial p_{i}}=-\dfrac{y_{i}}{p_{i}}
 > $$
 > 然而，在使用 Softmax 的分类网络中，预测概率 $\boldsymbol{p}$ 由网络输出的 logits $\boldsymbol{z}$ 经过 Softmax 函数计算得到。由于每个类别的预测概率都依赖于所有类别的 logits，因此在计算交叉熵关于 logits 的梯度时，还需要考虑 Softmax 函数的影响。
+>
+> 将 Softmax 函数代入交叉熵损失，可以得到
+> $$
+> \begin{align}
+> \mathcal{L}_{\text{CE}}&=-\sum\limits_{i=1}^{K}y_{i}\log\dfrac{\exp(z_{i})}{\sum_{j=1}^{K}\exp(z_{j})} \\
+> &=-\sum\limits_{i=1}^{K}y_{i}\left( z_{i}-\log \sum\limits_{j=1}^{K}\exp(z_{j}) \right)  \\
+> &=-\sum\limits_{i=1}^{K}y_{z}z_{i}+\left( \sum\limits_{i=1}^{K}y_{i} \right) \log \sum\limits_{j=1}^{K}\exp(z_{j})
+> \end{align}
+> $$
+> 由于 $\boldsymbol{y}$ 是一个概率分布，满足 $\sum_{i=1}^{K}y_{i}=1$，因此上式可以进一步化简为
+> $$
+> \mathcal{L}_{\text{CE}}=-\sum\limits_{i=1}^{K}y_{i}z_{i}+\log \sum\limits_{j=1}^{K}\exp(z_{j})
+> $$
+> 对任意一个 logit $z_{k}$ 求偏导，可以得到
+> $$
+> \begin{align}
+> \dfrac{\partial \mathcal{L}_{\text{CE}}}{\partial z_{k}}&=-y_{k}+\dfrac{\exp(z_{k})}{\sum_{j=1}^{K}\exp(z_{j})} \\
+> &=-y_{k}+p_{k} \\
+> &=p_{k}-y_{k}
+> \end{align}
+> $$
+> 将其写成向量的形式，最终得到
+> $$
+> \nabla_{\boldsymbol{z}}\mathcal{L}_{\text{CE}}=\boldsymbol{p}-\boldsymbol{y}
+> $$
+> 值得注意的是，整个推导过程中，我们只使用了目标分布满足归一化条件这一性质，并在求导时将其视为常量。因此，即使 $\boldsymbol{y}$ 是一个软标签 (Soft Label)，上述梯度公式仍然成立。
 
 现在，我们将强化学习中的策略网络视为一个分类器。对于给定状态 $s$，策略网络输出一个 $K$ 维的 logits 向量，并通过 Softmax 函数将其转换为动作的概率分布：
 $$
