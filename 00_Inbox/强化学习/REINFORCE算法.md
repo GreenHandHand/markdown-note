@@ -425,6 +425,8 @@ $$
 
 #### 模型能否通过自身采样进行学习？
 
+> [!tldr] 结论是不行
+
 在上一节中，我们发现，如果暂时忽略环境提供的奖励，那么策略网络的训练过程就可以理解为，将自身采样得到的动作作为标签，通过最小化交叉熵损失进行监督学习。然而，由于这些标签本来就来自模型当前的预测分布，因此一个自然的问题是，模型能否通过拟合自身产生的标签获得新的信息？
 
 回顾交叉熵损失提供的梯度信号。对于给定的状态 $s$，假设当前策略输出的概率分布为 $\boldsymbol{p}$，采样得到的动作 $a_{k}$ 对应的 One-hot 向量为 $\boldsymbol{e}_{k}$，那么单次采样得到的梯度为
@@ -448,6 +450,79 @@ $$
 $$
 虽然单次采样仍然可能产生非零的梯度，使模型参数发生变化，但是在期望意义下，不同采样结果产生的梯度恰好相互抵消。因此，仅仅依靠当前策略自身的采样结果进行学习，无法为策略提供一个系统性的改进方向。
 
+> [!info] 对数概率梯度的零期望性质 (Expected Grad-Log-Prob Lemma)
+> 该结论实际上是概率论中一个更加一般的数学性质。对于任意满足相应正则条件的参数化概率分布 $p_{\theta}(x)$，利用 Log-derivative Trick，可以得到
+> $$
+> \begin{align}
+> \mathbb{E}_{x\sim p_{\theta}}[\nabla_{\theta}\log p_{\theta}(x)]&=\int p_{\theta}(x)\nabla_{\theta}\log p_{\theta}(x)\mathrm{b}x \\
+> &=\int \nabla_{\theta}p_{\theta}(x)\mathrm{d}x \\
+> &=\nabla_{\theta}\int p_{\theta}(x)\mathrm{d}x \\
+> &=\nabla_{\theta}1 \\
+> &=\boldsymbol{0}
+> \end{align}
+> $$
+> 该性质源于概率分布的归一化条件，在允许交换求导与积分次序等条件下成立，与具体的参数化方式无关。因此，对于任意给定状态 $s$，同样有
+> $$
+> \mathbb{E}_{a\sim \pi_{\theta}(\cdot\mid s)}[\nabla_{\theta}\log \pi_{\theta}(a\mid s)]=\boldsymbol{0}
+> $$
+> 这一性质在后续 Reward-to-go 和 Baseline 的推导中将发挥重要作用。
+
+现在，我们重新考虑环境提供的奖励。如果环境对所有的动作都给予相同的奖励 $r_{k}=c$，那么即使引入奖励，策略梯度的期望仍然为零：
+$$
+\mathbb{E}_{a\sim \pi_{\theta}(\cdot\mid s)}[c\nabla_{\theta}\log \pi_{\theta}(a\mid s)]=c\mathbb{E}_{a\sim \pi_{\theta}(\cdot\mid s)}[\nabla_{\theta}\log \pi_{\theta}(a\mid s)]=\boldsymbol{0}
+$$
+由此可以发现，在当前的单步决策问题中，环境提供的奖励只有能够反映不同动作之间的期望收益差异时，才可能为策略提供有效的学习信号。那么，当不同动作对应的奖励存在差异时，这些奖励是如何改变原本相互抵消的梯度，从而引导策略学习的？
+
+#### 奖励如何引导策略学习？
+
+在上一节中，我们发现，当模型仅仅学习自身采样得到的标签时，由于目标分布与当前预测分布在期望意义下完全一致，因此无法获得有效的学习信号。现在，我们重新引入环境提供的奖励，考察它会如何影响这一过程。
+
+假设智能体执行动作 $a_{k}$ 后获得了奖励 $r_{k}$，为了简化分析，我们暂时假设每个动作对应的奖励都是确定且非负的。回顾之前得到的 REINFORCE 关于 logits 的梯度估计$\ref{eq:4}$：
+$$
+\hat{\boldsymbol{g}}_{z}=r_{k}(\boldsymbol{e}_{k}-\boldsymbol{p})
+$$
+
+从监督学习的角度来看，奖励 $r_{k}$ 相当于为每一个采样得到的训练样本赋予一个权重。因此，虽然模型采样得到的标签分布没有发生变化^[还记得之前的推导吗，如果没有 $r_{k}$，或者所有的 $r_{k}$ 都一样的话，这个式子的期望就是 0。]，但是不同标签在训练过程中的相对权重发生了变化。重新计算引入奖励之后的期望梯度，可以得到
+$$
+\begin{align}
+\mathbb{E}_{k\sim \boldsymbol{p}}[\hat{\boldsymbol{g}}_{z}]&=\sum_{k=1}^{K}p_{k}r_{k}(\boldsymbol{e}_{k}-\boldsymbol{p}) \\
+&=\sum_{k=1}^{K}p_{k}r_{k}\boldsymbol{e}_{k}-\left( \sum_{k=1}^{K}p_{k}r_{k} \right) \boldsymbol{p}
+\end{align}
+$$
+注意到 $\sum_{k=1}^{K}p_{k}r_{k}$ 恰好是当前策略的期望奖励，将其记为 $\overline{r}$。为了与监督学习中的梯度形式建立联系，我们希望将上式重新整理为目标分布与当前预测分布之差的形式。假设 $\overline{r}> 0$，将其提取出来，得到
+$$
+\mathbb{E}_{k\sim \boldsymbol{p}}[\hat{\boldsymbol{g}}_{z}]=\overline{r}\left( \sum_{k=1}^{K}\dfrac{p_{k}r_{k}}{\overline{r}}\boldsymbol{e}_{k}-\boldsymbol{p} \right) 
+$$
+此时，我们可以定义一个经过奖励重新加权的概率分布 $\boldsymbol{q}$，于是
+$$
+q_{k}=\dfrac{p_{k}r_{k}}{\overline{r}}=\dfrac{p_{k}r_{k}}{\sum_{j=1}^{K}p_{j}r_{j}}
+$$
+
+> [!note]- 如何理解这个重新加权的概率分布？
+> 根据定义，我们可以将 $q_{k}$ 写为
+> $$
+> q_{k}=p_{k}\dfrac{r_{k}}{\overline{r}}
+> $$
+> 这意味着，新的概率分布在原有策略的基础上，根据每个动作获得的奖励与当前策略平均奖励的比值，对动作概率进行了调整。
+> - 当 $r_{k}>\overline{r}$ 时，该动作的概率增大，即 $q_{k}>p_{k}$。
+> - 当 $r_{k}=\overline{r}$ 时，该动作的概率不变，即 $q_{k}=p_{k}$。
+> - 当 $r_{k}<\overline{r}$ 时，该动作的概率减小，即 $q_{k}<p_{k}$。
+> 
+> 因此，经过经历重新加权之后，表现优于当前策略平均水平的动作将获得更大的概率，而表现低于平均水平的动作将获得更小的概率。这里假设 $p_{k}>0$。
+
+由于 $\boldsymbol{q}$ 是一个概率分布，利用上一节中得到的 One-hot 向量的期望性质，我们可以进一步化简
+$$
+\begin{align}
+\mathbb{E}_{k\sim \boldsymbol{p}}[\hat{\boldsymbol{g}}_{z}]&=\overline{r}\left( \sum_{k=1}^{K}q_{k}\boldsymbol{e}_{k}-\boldsymbol{p} \right) \\
+&=\overline{r}(\boldsymbol{q}-\boldsymbol{p})
+\end{align}
+$$
+至此，我们可以将前面讨论的三种学习过程统一到相同的数学形式中来：**在监督学习中，目标分布 $\boldsymbol{y}$ 由外部数据集直接提供。在强化学习中，尽管策略自身采样产生的标签在期望意义下与当前策略分布一致，环境却能够通过改变这些标签的相对权重，从而隐式地构造出一个优于往前策略的目标分布 $\boldsymbol{q}$，为策略网络提供学习信号。**
+
+> [!tip] 一点直观一些的描述
+> - 对于**监督学习**，梯度为 $\boldsymbol{y}-\boldsymbol{p}$，也就是利用数据 $\boldsymbol{y}$ 来更新 $\boldsymbol{p}$，使得 $\boldsymbol{p}$ 贴近 $\boldsymbol{y}$ 的分布。
+> - 对于自身采样(没有 reward 的强化学习)，梯度为 $\boldsymbol{p}-\boldsymbol{p}=\boldsymbol{0}$，使得 $\boldsymbol{p}$ 的分布贴近自己的分布，因此无法产生有效的改进。
+> - 对于策略梯度，梯度为
 ## Baseline 与 Advantage
 
 ## 算法分析
