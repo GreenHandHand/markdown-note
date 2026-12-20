@@ -839,9 +839,67 @@ $$
 
 ## Baseline 与 Advantage
 
-在前面的推导中，我们利用 Reward-to-go 对原始的 REINFORCE 算法进行了改进。由于当前动作无法影响过去已经获得的奖励，因此我们可以在计算每个动作对应的梯度时移除这部分奖励。在保持梯度估计无偏性的同时，减少过去奖励对梯度估计的干扰。
+在 REINFORCE 算法中，我们使用动作发生之后的累积回报来评价动作的好坏。然而，智能体获得的回报还受到当前状态的影响。在一个有利的状态下，即使选择了相对较差的动作，也可能获得较高的回报。
 
-然而，即使仅考虑当前以及未来的奖励，我们是否仍然能够从中找到一些对期望梯度没有贡献，却可能增加梯度估计方差的部分？
+因此，一个自然的想法是为当前状态引入一个**基线** (Baseline)，通过回报与基线之间的差值来评价动作的表现。当以当前策略在该状态下的期望回报作为基线时，一个动作所能获得的期望回报与这一基线之间的差值，就称为该动作的**优势** (Advantage)。
+
+### 从期望梯度到 Baseline
+
+回顾之前在 [[#奖励如何引导策略学习？]] 一节中，我们通过对策略分布进行奖励加权，得到了目标分布 $\boldsymbol{q}$，并将 REINFORCE 关于 logits 的期望梯度表示为
+$$
+\mathbb{E}_{k\sim \boldsymbol{p}}[\hat{\boldsymbol{g}}_{z}]=\overline{r}(\boldsymbol{q}-\boldsymbol{p})
+$$
+将 $q_{k}=p_{k}r_{k}/\overline{r}$ 带回上式，观察其中任意一个分量，有
+$$
+\mathbb{E}[\hat{g}_{z_{k}}]=\overline{r}(q_{k}-p_{k})=p_{k}(r_{k}-\overline{r})
+$$
+可以发现，尽管 REINFORCE 在计算采样梯度时直接使用了动作获得的绝对奖励，但在期望意义下，真正决定每个 logit 更新方向的是该动作相对于当前策略平均表现的好坏。
+
+既然如此，我们能否在计算单次采样梯度时，就直接使用相对奖励 $r_{k}-\overline{r}$ 作为梯度的权重？
+
+为了回答这一问题，我们可以对 REINFORCE 的单次采样进行如下分解：
+$$
+\begin{align}
+\hat{\boldsymbol{g}}_{z}&=r_{k}(\boldsymbol{e}_{k}-\boldsymbol{p}) \\
+&=(r_{k}-\overline{r})(\boldsymbol{e}_{k}-\boldsymbol{p})+\overline{r}(\boldsymbol{e}_{k}-\boldsymbol{p})
+\end{align}
+$$
+观察上式中的第二项，可以发现，对于给定的状态，期望奖励 $\overline{r}$ 是一个与采样动作无关的常数。因此，这部分梯度恰好对应了我们在[[#模型能否通过自身采样进行学习？]] 一节中讨论的情形，即使用相同的权重对模型自身采样得到的动作进行监督学习。
+
+根据之前的结论，这部分梯度的期望为零：
+$$
+\mathbb{E}_{k\sim \boldsymbol{p}}[\overline{r}(\boldsymbol{e}_{k}-\boldsymbol{p})]=\overline{r}(\boldsymbol{p}-\boldsymbol{p})=\boldsymbol{0}
+$$
+因此，我们可以在保持梯度估计无偏的情况下直接移除这一部分，得到一个与原始梯度估计具有相同期望的新估计：
+$$
+\hat{\boldsymbol{g}}_{z}^{\text{new}}=(r_{k}-\overline{r})(\boldsymbol{e}_{k}-\boldsymbol{p})
+$$
+与之前引入 Reward-to-go 的情况类似，这部分被移除的梯度虽然在期望意义下能够相互抵消，但在有限次采样的情况下，仍然可能给梯度估计带来额外的随机波动。
+
+我们将这种在计算策略时，从回报中减去的、用于衡量动作相对表现的参考值称为**基线** (Baseline)。
+
+> [!tip] 注意，我们在证明被移除部分的期望为零时，实际上只利用了 $\overline{r}$ 与当前采样动作无关这一性质，并没有利用它是期望奖励的事实。这意味着，我们还可以选择其他与当前动作无关的参考值作为基线。
+
+### 引入基线
+
+现在我们将上一节的结论推广到多步决策问题中。回顾式 $\ref{eq:5}$ 中使用 Reward-to-go 得到的策略梯度公式：
+$$
+\nabla_{\theta}J(\theta)=\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}\gamma^{t}G_{t}\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \right] 
+$$
+在多步决策问题中，智能体在不同时间步所处的状态可能具有不同的预期收益。因此，我们可以引入一个关于当前状态的函数 $b(s_{t})$ 作为基线，使用 $G_{t}-b(s_{t})$ 替代原来的回报 $G_{t}$。
+
+由于在给定状态 $s_{t}$ 的情况下，$b(s_{t})$ 与当前采样动作 $a_{t}$ 无关，利用[[#^9558d8|对数概率梯度的零期望性质]]，有
+$$
+\begin{align}
+&\mathbb{E}_{a_{t}\sim \pi_{\theta}(\cdot\mid s_{t})}\left[ b(s_{t})\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \right]   \\
+&=b(s_{t})\mathbb{E}_{a_{t}\sim \pi_{\theta}(\cdot\mid s_{t})}\left[ \nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \right] = \boldsymbol{0}
+\end{align}
+$$
+由于上述结论对于任意状态均成立，根据全期望公式，我们可以得到引入基线之后的策略梯度公式为
+$$
+\nabla_{\theta}J(\theta)=\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}\gamma^{t}(G_{t}-b(s_{t}))\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \right] 
+$$
+至此，我们证明了引入状态基线不会改变原始策略梯度的期望。然而，不同的基线虽然具有相同的期望梯度，却可能产生具有不同方差的梯度估计。**那么，我们应该如何选择基线 $b(s_{t})$，才能尽可能降低梯度估计的方差？**
 
 ## 算法分析
 
