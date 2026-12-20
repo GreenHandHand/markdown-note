@@ -641,10 +641,10 @@ $$
 > $$
 > \mathbb{E}_{\tau \sim p_{\theta}}[R_{<t}\boldsymbol{u}_{t}\mid H_{t}]=R_{<t}\mathbb{E}_{\tau \sim p_{\theta}}[\boldsymbol{u}_{t}\mid H_{t}]
 > $$
-> 由于当前的状态 $s_{t}$ 已经确定，而动作 $a_{t}$ 根据策略 $\pi_{\theta}(\cdot\mid s_{t})$ 采样得到，因此利用对数概率的零期望性质，有
+> 由于当前的状态 $s_{t}$ 已经确定，而下一个动作 $a_{t}$ 是根据策略 $\pi_{\theta}(\cdot\mid s_{t})$ 采样得到^[由于采用马尔可夫策略，给定当前状态 $s_{t}$ 后，动作的条件分布不再依赖于更早的交互历史，即 $p_{\theta}(a_{t}\mid H_{t})=\pi_{\theta}(a_{t}\mid s_{t})$]，因此利用对数概率的零期望性质，有
 > $$
 > \begin{align}
-> \mathbb{E}_{\tau \sim p_{\theta}}[\boldsymbol{u}_{t}\mid H_{t}]&=\mathbb{E}_{a\sim \pi_{\theta}(\cdot\mid s_{t})}[\nabla_{\theta}\log \pi_{\theta}(a\mid s_{t})] \\
+> \mathbb{E}_{\tau \sim p_{\theta}}[\boldsymbol{u}_{t}\mid H_{t}]&=\mathbb{E}_{a_{t}\sim \pi_{\theta}(\cdot\mid s_{t})}[\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t})] \\
 > &=\boldsymbol{0}
 > \end{align}
 > $$
@@ -661,12 +661,64 @@ $$
 $$
 \begin{align}
 \nabla_{\theta}J(\theta)&=\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}R(\tau)\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \right]  \\
-&=\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1} \right] 
+&=\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}\left( \sum_{k=t}^{T-1}\gamma^{k}r_{k} \right) \nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t})  + \sum_{t=0}^{T-1}\left( \sum_{k=0}^{t-1}\gamma^{k}r_{k} \right) \nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t})\right]\\
+&=\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}\left( \sum_{k=t}^{T-1}\gamma^{k}r_{k} \right) \nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \right] 
 \end{align}
 $$
-#### 移除过去的奖励
+此时，每个动作对应的回报权重仅包含当前及未来获得的奖励。回顾我们在 [[00_Inbox/强化学习/马尔科夫决策过程#马尔科夫奖励过程|马尔科夫决策过程]] 中定义的回报 $G_{t}$，它恰好描述了智能体从当前时刻开始获得的折扣奖励，我们称为 Reward-to-go。
 
-移除过去的奖励不会改变
+> [!definition|Definition] Reward-to-go
+> 对于一条长度为 $T$ 的轨迹，从时间步 $t$ 开始直到轨迹结束所获得的折扣累积回报称为 **Reward-to-go**，定义为
+> $$
+> G_{t}=\sum_{k=t}^{T-1}\gamma^{k-t}r_{k}
+> $$
+> 其中 $\gamma$ 为折扣因子。
+
+根据定义，我们可以将移除过去奖励之后的回报权重写为
+$$
+\sum_{k=t}^{T-1}\gamma^{k}r_{k}=\gamma^{t}\sum_{k=t}^{T-1}\gamma^{k-t}r_{k}=\gamma^{t}G_{t}
+$$
+将其代入策略梯度公式，可以得到
+$$
+\nabla_{\theta}J(\theta)=\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}\gamma^{t}G_{t}\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \right] \tag{5}
+$$
+
+> [!tip]
+> 在原始优化目标中，我们从轨迹的起始时刻开始计算折扣。而在定义 $G_{t}$ 时，我们从时间步 $t$ 开始定义折扣，此时同一个奖励对应的权重变为了 $\gamma^{k-t}$。为了保持原始优化目标不变，我们需要额外乘上 $\gamma^{t}$，使得 $\gamma^{t}\gamma^{k-t}=\gamma^{k}$。
+
+代入 REINFORCE 算法中，我们得到了 Reward-to-go 改进后的 REINFORCE 梯度估计：
+$$
+\hat{g}(\theta)=\dfrac{1}{N}\sum_{i=1}^{N}\sum_{t=0}^{T_{i}-1}\gamma^{t}G_{t}^{(i)}\nabla_{\theta}\log \pi_{\theta}(a_{t}^{(i)}\mid s_{t}^{(i)}) \tag{6}
+$$
+与原始的 REINFORCE 算法相比，使用 Reward-to-go 之后，我们仍然需要采样完整的轨迹，但是在计算每个动作对应的梯度的时候，仅使用该动作发生之后可能影响的奖励作为学习信号。
+
+> [!note] Reward-to-go 对梯度估计方程的影响
+> 虽然过去的奖励对当前动作的期望梯度贡献为零，但是在有限次采样的情况下，这些奖励所产生的梯度并不一定能够恰好相互抵消。因此，移除过去的奖励通常有助于减少梯度估计中的随机波动。
+>
+> 为了更加直观的理解这一点，我们暂时假设所有即时奖励均为非负数，并考虑时间步 $t$ 对某一个参数分量的梯度贡献。记对应的对数概率梯度分量为 $u_{t}$，则使用 Reward-to-go 前后的梯度估计分别为
+> $$
+> \begin{align}
+> \hat{g}_{t}&=R(\tau)u_{t} \\
+> \hat{g}^{\text{RTG}}_{t}&=\gamma^{t}G_{t}u_{t}
+> \end{align}
+> $$
+> 由于所有的奖励均为非负数，移除过去的奖励之后，剩余的累积回报不会超过原始累积回报，即
+> $$
+> 0\leqslant \gamma^{t}G_{t} \leqslant R(\tau)
+> $$
+> 因此，对于任意一条采样得到的轨迹，都有
+> $$
+> (\hat{g}^{\text{RTG}}_{t})^{2} \leqslant \hat{g}^{2}_{t}
+> $$
+> 又根据前面的证明，两种梯度估计具有相同的期望。因此，利用方差的定义，可以得到
+> $$
+> \begin{align}
+> \operatorname{Var}[\hat{g}_{t}^{\text{RTG}}]&=\mathbb{E}\left[ (\hat{g}_{t}^{\text{RTG}})^{2} \right] -\mathbb{E}\left[ \hat{g}_{t}^{\text{RTG}} \right] ^{2} \\
+> &\leqslant \mathbb{E}[\hat{g}_{t}^{2}]-\mathbb{E}[\hat{g}_{t}]^{2} \\
+> &=\operatorname{Var}[\hat{g}_{t}]
+> \end{align}
+> $$
+> 由此可以发现，在上述条件下，Reward-to-go 通过移除过去的奖励，在保持梯度估计期望不变的同时，减小了梯度估计的二阶矩，从而使得单个时间步估计方差不会增加。*当奖励允许为负数时，Reward-to-go 不一定改善方差*。
 
 ## Baseline 与 Advantage
 
