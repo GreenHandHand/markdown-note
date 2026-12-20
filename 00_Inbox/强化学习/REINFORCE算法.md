@@ -485,6 +485,8 @@ $$
 > $$
 > 这一性质在后续 Reward-to-go 和 Baseline 的推导中将发挥重要作用。
 
+^9558d8
+
 现在，我们重新考虑环境提供的奖励。如果环境对所有的动作都给予相同的奖励 $r_{k}=c$，那么即使引入奖励，策略梯度的期望仍然为零：
 $$
 \mathbb{E}_{a\sim \pi_{\theta}(\cdot\mid s)}[c\nabla_{\theta}\log \pi_{\theta}(a\mid s)]=c\mathbb{E}_{a\sim \pi_{\theta}(\cdot\mid s)}[\nabla_{\theta}\log \pi_{\theta}(a\mid s)]=\boldsymbol{0}
@@ -623,6 +625,45 @@ $$
 
 reward-to-go 的想法就是，**既然当前动作无法影响过去已经获得的奖励，那么在计算这个动作对应的梯度时，我们是否可以直接移除这部分奖励，同时保持原始策略梯度不变？**
 
+实际上，回顾前面得到的对数概率梯度的 [[#^9558d8|零期望性质]]，当所有动作对应的奖励相同时，它们所产生的梯度在期望意义下恰好相互抵消。因此，过去的奖励对当前动作所对应的期望梯度的贡献为零，即
+$$
+\mathbb{E}_{\tau \sim p_{\theta}}\left[ \left( \sum_{k=0}^{t-1}\gamma^{k}r_{k} \right) \nabla_{\theta}  \log \pi_{\theta}(a_{t}\mid s_{t})\right] = \boldsymbol{0}
+$$
+
+> [!note]- 详细推导
+> 为了简化推导，记过去已经获得的折扣奖励之和为 $R_{<t}=\sum_{k=0}^{t-1}\gamma^{k}r_{k}$，当前动作的对数概率梯度为 $\boldsymbol{u}_{t}=\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t})$。
+>
+> 考虑智能体在选择动作 $a_{t}$ 之前已经存在的交互历史：
+> $$
+> H_{t}=(s_{0},a_{0},r_{0},\cdots,s_{t-1},a_{t-1},r_{t-1},s_{t})
+> $$
+> 当给定历史 $H_{t}$ 时，过去的奖励 $R_{<t}$ 已经确定，因此可以将其提取到条件期望之外：
+> $$
+> \mathbb{E}_{\tau \sim p_{\theta}}[R_{<t}\boldsymbol{u}_{t}\mid H_{t}]=R_{<t}\mathbb{E}_{\tau \sim p_{\theta}}[\boldsymbol{u}_{t}\mid H_{t}]
+> $$
+> 由于当前的状态 $s_{t}$ 已经确定，而动作 $a_{t}$ 根据策略 $\pi_{\theta}(\cdot\mid s_{t})$ 采样得到，因此利用对数概率的零期望性质，有
+> $$
+> \begin{align}
+> \mathbb{E}_{\tau \sim p_{\theta}}[\boldsymbol{u}_{t}\mid H_{t}]&=\mathbb{E}_{a\sim \pi_{\theta}(\cdot\mid s_{t})}[\nabla_{\theta}\log \pi_{\theta}(a\mid s_{t})] \\
+> &=\boldsymbol{0}
+> \end{align}
+> $$
+> 由于上述结论对于任意可能的交互历史都成立，根据全期望公式，进一步对所有可能的历史求期望可以得到
+> $$
+> \begin{align}
+> \mathbb{E}_{\tau \sim p_{\theta}}[R_{<t}\boldsymbol{u}_{t}]&=\mathbb{E}_{H_{t}\sim p_{\theta}(H_{t})}[\mathbb{E}_{\tau \sim p_{\theta}}[R_{<t}\boldsymbol{u}_{t}\mid H_{t}]] \\
+> &=\boldsymbol{0}
+> \end{align}
+> $$
+> 这里使用条件期望是因为过去的奖励与当前动作可能存在统计上的相关性，只有在固定交互历史之后，我们才能将过去的奖励视为与当前动作选择无关的常量。
+
+利用上述性质，我们可以在保持原始策略梯度不变的情况下，将每个动作对应的回报权重中早于该动作发生的奖励移除，得到
+$$
+\begin{align}
+\nabla_{\theta}J(\theta)&=\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}R(\tau)\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \right]  \\
+&=\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1} \right] 
+\end{align}
+$$
 #### 移除过去的奖励
 
 移除过去的奖励不会改变
