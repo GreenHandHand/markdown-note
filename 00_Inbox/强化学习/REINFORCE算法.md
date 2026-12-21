@@ -1120,7 +1120,7 @@ $$
 &=\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}\gamma^{t}\hat{A}_{t}\boldsymbol{u}_{t} \right] 
 \end{align}
 $$
-在给定状态 $s_{t}$ 和动作 $a_{t}$ 的情况下，动作的对数概率梯度$\boldsymbol{u}_{t}$已经确定，因此有
+在给定状态 $s_{t}$ 和动作 $a_{t}$ 的情况下，动作的对数概率梯度$\boldsymbol{u}_{t}$ 已经确定，因此有
 $$
 \begin{align}
 \mathbb{E}_{\pi}[\hat{A}_{t}\boldsymbol{u}_{t}\mid s_{t},a_{t}]&=\mathbb{E}_{\pi}[\hat{A}_{t}\mid s_{t},a_{t}]\boldsymbol{u}_{t} \\
@@ -1148,6 +1148,135 @@ $$
 > 可以发现，单步决策问题中的动作奖励 $r_{k}$ 和平均奖励 $\overline{r}$ 在多步决策问题中分布对应了动作价值函数 $Q^{\pi}(s,a_{k})$ 和状态价值函数 $V^{\pi}(s)$。
 >
 > **优势函数实际上就是单步决策问题中相对奖励 $r_{k}-\overline{r}$ 在多步决策问题中的自然推广。**
+
+### REINFORCE with Baseline 算法
+
+根据前面的推导，我们可以使用状态价值函数 $V^{\pi}(s_{t})$ 作为基线，并利用实际采样得到的回报构造优势函数的蒙特卡洛估计：
+$$
+\hat{A}_{t}=G_{t}-V^{\pi}(s_{t})
+$$
+其中，$G_{t}$ 可以通过与环境交互获得的奖励直接计算。然而，由于我们通常无法获得环境的状态转移概率，也无法枚举当前策略下所有可能产生的轨迹，因此难以直接计算状态价值函数 $V^{\pi}(s_{t})$。
+
+#### 利用蒙特卡洛方法估计状态价值函数
+
+回顾我们在 [[00_Inbox/强化学习/马尔科夫决策过程#蒙特卡洛方法|蒙特卡洛方法]] 中学习的内容，根据状态价值函数的定义，有
+$$
+V^{\pi}(s_{t})=\mathbb{E}_{\pi}[G_{t}\mid s_{t}]
+$$
+因此，对于任意一个状态 $s$，我们可以通过多次访问该状态，并对每次访问之后获得的回报取平均，来估计该状态的价值：
+$$
+V^{\pi}(s)\approx\dfrac{1}{N(s)}\sum_{i=1}^{N(s)}G^{(i)}(s)
+$$
+其中，$N(s)$ 表示状态 $s$ 被访问的次数，$G^{(i)}(s)$ 表示第 $i$ 次访问该状态之后获得的回报。
+
+然而，当状态空间非常庞大或者连续时，智能体可能很难多次访问完全相同的状态。与之前在 [[00_Inbox/强化学习/DQN算法|DQN算法]] 中遇到的问题类似，我们可以使用函数近似的方法，通过一个参数为 $\omega$ 的神经网络 $V_{\omega}(s)$ 来拟合状态价值函数，称为**价值网络**(Value Network)。
+
+现在的问题是，**我们应该如何利用实际采样得到的回报来训练价值网络？**
+
+回忆 [[00_Inbox/强化学习/马尔科夫决策过程#状态价值函数|状态价值函数]] 的定义，实际上就是给定当前状态下未来回报的条件期望。因此我们只需要采用均方误差进行学习即可
+$$
+V^{\pi}(s_{t})=\arg\min_{v}\mathbb{E}_{\pi}[(G_{t}-v)^{2}\mid s_{t}]
+$$
+简单来说，直接将采样得到的回报 $G_{t}$ 作为监督学习的目标，通过最小化均方误差来训练价值网络。
+
+对于使用当前策略 $\pi_{\theta}$ 采样得到的 $N$ 条完整轨迹，我们可以构造价值网络的损失函数：
+$$
+\mathcal{L}_{V}(\omega)=\dfrac{1}{2N}\sum_{i=1}^{N}\sum_{t=0}^{T_{i}-1}\left( G_{i}^{(i)}-V_{\omega}(s_{t}^{(i)}) \right) ^{2}\tag{9}
+$$
+通过梯度下降最小化上述损失函数，即可利用采样轨迹学习当前策略对应的状态价值函数。
+
+#### 策略网络与价值网络的联合训练
+
+在引入价值网络之后，我们可以使用 $V_{\omega}(s_{t})$ 近似真实的状态价值函数，从而得到优势函数的估计：
+$$
+\hat{A}_{t}=G_{t}-V_{\omega}(s_{t})
+$$
+将其代入之前得到的策略网络损失函数 $\ref{eq:7}$ 中可以得到：
+$$
+\mathcal{L}_{\pi}(\theta)=-\dfrac{1}{N}\sum_{i=1}^{N}\sum_{t=0}^{T_{i}-1}\gamma^{t}\hat{A}_{t}^{(i)}\log \pi_{\theta}(a_{t}^{(i)}\mid s_{t}^{(i)})\tag{10}
+$$
+观察策略网络的损失函数 $\ref{eq:9}$ 与价值网络的损失函数 $\ref{eq:10}$，暂时忽略轨迹求和和样本平均，分别计算单个时间步对应的梯度：
+$$
+\begin{align}
+-\nabla_{\theta}\mathcal{L}_{\pi,t}&=\gamma^{t}\underbrace{(G_{t}-V_{\omega}(s_{t}))}_{\hat{A}_{t}}\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \\
+-\nabla_{\omega}\mathcal{L}_{V,t}&=\underbrace{(G_{t}-V_{\omega}(s_{t}))}_{\hat{A}_{t}}\nabla_{\omega}V_{\omega}(s_{t})
+\end{align}
+$$
+这里出现了一个非常有意思的结果。尽管两个网络具有不同的学习目标，它们却可以利用完全相同的回报预测误差进行学习。
+- 对于**价值网络**，这一差值描述了实际回报与预测回报之间的误差，知道网络修正对当前状态价值的估计。
+- 对于**策略网络**，这一差值描述了实际回报相对于当前预期的好坏，指导网络调整当前动作的选择概率。
+
+因此，智能体可以利用同一次环境交互的结果，同时学习应该如何做出决策，以及应该如何评价自己所处的状态。
+
+> [!question]- 价值网络的估计误差是否会导致策略梯度产生偏差？
+> 当价值网络尚未准确拟合价值函数时，有
+> $$
+> \begin{align}
+> \mathbb{E}_{\pi}[\hat{A}_{t}\mid s_{t},a_{t}]&=Q^{\pi}(s_{t},a_{t})-V_{\omega}(s_{t}) \\
+> &=A^{\pi}(s_{t},a_{t})+V^{\pi}(s_{t})-V_{\omega}(s_{t})
+> \end{align}
+> $$
+> 可以发现，此时 $\hat{A}_{t}$ 已经不再是优势函数的无偏估计。
+>
+> 然而，基于我们在 [[#引入基线]] 时的推导，只要价值函数在动作采样之前已经确定，其预测结果不依赖于当前采样动作，就仍然满足
+> $$
+> \mathbb{E}_{a_{t}\sim \pi_{\theta}(\cdot\mid s_{t})}[V_{\omega}(s_{t})\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t})]=\boldsymbol{0}
+> $$
+> 因此，即使价值网络存在估计误差，策略梯度估计仍然能够保持无偏性。
+
+#### REINFORCE with Baseline
+
+与之前使用 Reward-to-go 的 REINFORCE 算法相比，引入基线后，智能体仍然需要使用当前策略与环境交互，采样完整的轨迹并计算每个时间步对应的累积回报。
+
+不同之处在于，现在我们需要额外维护一个价值网络 $V_{\omega}(s)$，并利用同一批采样数据分别更新策略网络与价值网络。
+
+具体而言，对于每一步时间步 $t$，首先利用当前的价值网络计算优势函数的估计：
+$$
+\hat{A}_{t}=G_{t}-V_{\omega}(s_{t})
+$$
+随后，将 $\hat{A}_{t}$ 作为策略网络的学习信号，同时将 $G_{t}$ 作为价值网络的监督学习信号，分别根据式 $\ref{eq:10}$ 和式 $\ref{eq:9}$ 构造损失函数，并通过梯度下降更新两个网络的参数。
+
+完整的算法流程如下：
+
+```pseudo
+\begin{algorithm}
+\caption{REINFORCE with Baseline}
+\begin{algorithmic}
+\Input 学习率 $\alpha_\theta,\alpha_\omega$，折扣因子 $\gamma$，采样轨迹数量 $N$
+\Output 策略网络参数 $\theta$，价值网络参数 $\omega$
+
+\State 初始化策略网络参数 $\theta$ 与价值网络参数 $\omega$
+
+\While{未满足训练终止条件}
+    \State 使用当前策略 $\pi_\theta$ 采样 $N$ 条完整轨迹 $\mathcal{D}$
+    \State $\mathcal{L}_\pi \leftarrow 0,\quad \mathcal{L}_V \leftarrow 0$
+
+    \For{每条轨迹 $\tau \in \mathcal{D}$}
+        \State $G \leftarrow 0$
+        \For{$t = T-1,T-2,\ldots,0$}
+            \State $G \leftarrow r_t+\gamma G$
+            \State $\hat{A}_t \leftarrow G-V_\omega(s_t)$
+            \State $\mathcal{L}_\pi \leftarrow \mathcal{L}_\pi-\gamma^t\hat{A}_t\log\pi_\theta(a_t\mid s_t)$
+            \State $\mathcal{L}_V \leftarrow \mathcal{L}_V+\frac{1}{2}(G-V_\omega(s_t))^2$
+        \EndFor
+    \EndFor
+
+    \State $\mathcal{L}_\pi \leftarrow \frac{1}{N}\mathcal{L}_\pi$
+    \State $\mathcal{L}_V \leftarrow \frac{1}{N}\mathcal{L}_V$
+    \State $\theta \leftarrow \theta-\alpha_\theta\nabla_\theta\mathcal{L}_\pi$
+    \State $\omega \leftarrow \omega-\alpha_\omega\nabla_\omega\mathcal{L}_V$
+\EndWhile
+
+\Return $\theta,\omega$
+\end{algorithmic}
+\end{algorithm}
+```
+
+> [!tip] 策略网络与价值网络之间的梯度传播
+> 虽然策略网络的损失函数中包含了价值网络的输出，但是在更新策略网络时，我们只希望将优势估计 $\hat{A}_{t}$ 作为动作对数概率梯度的权重。因此，在实际实现中，通常需要将优势估计从计算图中分离，避免策略损失额外影响价值网络的训练。
+> 
+> 在 PyTorch 中，通过 `detach()` 来实现这一操作：
+> 
 
 ## 算法分析
 
