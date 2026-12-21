@@ -934,7 +934,7 @@ $$
 $$
 由于上述结论对于任意状态均成立，根据全期望公式，我们可以得到引入基线之后的策略梯度公式为
 $$
-\nabla_{\theta}J(\theta)=\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}\gamma^{t}(G_{t}-b(s_{t}))\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \right] 
+\nabla_{\theta}J(\theta)=\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}\gamma^{t}(G_{t}-b(s_{t}))\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \right] \tag{8}
 $$
 
 > [!tip]
@@ -1002,11 +1002,11 @@ $$
 > &=b^{2}\mathbb{E}\left[ \lVert \boldsymbol{u}_{t} \rVert _{2}^{2}\mid s_{t} \right] - 2b\mathbb{E}\left[ G_{t}\lVert \boldsymbol{u}_{t} \rVert _{2}^{2}\mid s_{t} \right]  
 > \end{align}
 > $$
-> 这是一个关于 $b$ 的二次函数。当二次项系数大于零时，通过配方可以得到
+> 这是一个关于 $b$ 的二次函数，我们可以求最值。当二次项系数大于零时，通过配方可以得到
 > $$
 > \operatorname{Var}[\hat{\boldsymbol{g}}_{t}^{b}\mid s_{t}]=\operatorname{Var}[\hat{\boldsymbol{g}}_{t}^{b^{*}}]+(b-b^{*})^{2}\mathbb{E}\left[ \lVert \boldsymbol{u}_{t} \rVert _{2}^{2} \mid s_{t}\right] 
 > $$
-> 其中 $b^{*}$ 就是前面推导得到的最优估计。因此，只要 $\lvert b-b^{*} \rvert<\lvert b^{*} \rvert$，就有
+> 其中 $b^{*}$ 就是前面推导得到的最优估计^[实际上通过这里的二次函数最值也可以求出来 $b^{*}$，就不展开写了]。因此，只要 $\lvert b-b^{*} \rvert<\lvert b^{*} \rvert$，就有
 > $$
 > \operatorname{Var}[\hat{\boldsymbol{g}}_{t}^{b}\mid s_{t}] < \operatorname{Var}[\hat{\boldsymbol{g}}_{t}^{0}\mid s_{t}]
 > $$
@@ -1038,15 +1038,32 @@ G_{t}-V^{\pi}(s_{t})
 $$
 作为评价当前动作表现的学习信号。
 
+> [!info] 最小方差就是最好的基线吗？
+> 在之前的推导中，我们以最小化梯度估计的方差为目标，得到了理论上的最优基线 $b^{*}$，并使用状态价值函数 $V^{\pi}(s_{t})$ 对其进行近似。然而，这里实际上存在两个值得进一步研究的问题。
+> 1. **我们能否更加准确且高效的估计最优基线？**  
+> 由于状态价值函数忽略了不同动作对应的梯度长度差异，因此即使能够精确地获得状态价值函数，也不一定能够得到最优的方差缩减效果。已有研究尝试直接学习最优基线，或通过近似梯度模长来降低其计算开销。这一问题在目前的大语言模型强化学习中仍然受到关注。^[Keane & Gao, Variance Reduction for Score Functions Using Optimal Baselines, 2022.] ^[Li et al., The Optimal Token Baseline: Variance Reduction for Long-Horizon LLM-RL, ICML 2026.]
+> 2. **即使能够精确地获得最优基线，它是否一定能够带来最好的学习效果？**  
+> 回顾之前得到的梯度方差表达式，如果我们分别选择两个基线
+> $$
+>    b_{1}=b^{*}+\epsilon,\qquad b_{2}=b^{*}-\epsilon
+>    $$
+> 那么，在相同的状态和策略下，两者产生的梯度估计具有完全相同的期望和方差。然而，已有研究发现，这两个基线仍然可能产生截然不同的学习动态，甚至影响策略能否收敛到最优解。^[Chung et al., Beyond Variance Reduction: Understanding the True Impact of Baselines on Policy Optimization, ICML 2021.]  
+> 实际上，基线的选择还会影响策略的探索行为以及参数更新的激进程度，这些性质无法仅通过梯度估计的方差来描述。^[Mei et al., The Role of Baselines in Policy Gradient Optimization, NeurIPS 2022.]  
+> 因此，我们之前得到的**最优基线**仅仅是给定策略下，使单步梯度估计方差最小的基线。而强化学习最终关系的是经过一系列参数更新之后，策略能够获得多高的期望回报。
+> 
+> 至于从策略的学习效率与最终收益出发，如何定义和选择一个真正意义上的最优基线，还是一个有待解决的问题。
+
 ### 优势函数
 
 当我们选择状态价值函数 $V^{\pi}(s_{t})$ 作为基线时，REINFORCE 在每个时间步所使用的学习信号变为了
 $$
 G_{t}-V^{\pi}(s_{t})
 $$
-其中，$G_{t}$ 是智能体实际获得的回报，而 $V^{\pi}(s_{t})$ 是智能体从当前状态出发，遵循当前策略所能获得的期望回报。两者之差反映了这一次采样所获得的回报相对于当前策略平均表现的好坏。
+其中，$G_{t}$ 是智能体实际获得的回报，而 $V^{\pi}(s_{t})$ 是智能体从当前状态出发，遵循当前策略所能获得的期望回报。这一差值描述了智能体实际获得的回报与做出决策之前的预期之间的差异。
 
-然而，即使在相同的状态下采取相同的动作，由于环境状态转移以及后续动作选择具有随机性，智能体最终获得的回报仍然可能存在较大的差异。因此，为了评价动作本身的好坏，我们可以进一步考虑在给定当前状态 $s_{t}$ 和动作 $a_{t}$ 情况下，上述学习信号的期望：
+然而，由于环境状态转移以及后续动作具有随机性，即使在相同状态下采取相同的动作，最终获得的回报仍然可能存在较大的差异。因此，一次采样所获得的回报不能准确反映当前动作对未来收益的贡献。
+
+为了消除后续随机性对动作评价的影响，我们可以进一步考虑在给定当前状态 $s_{t}$ 和动作 $a_{t}$ 情况下，上述学习信号的期望：
 $$
 \begin{align}
 \mathbb{E}_{\pi}\left[ G_{t}-V^{\pi}(s_{t})\mid s_{t},a_{t} \right] &=\mathbb{E}_{\pi}\left[ G_{t}\mid s_{t},a_{t} \right] - V^{\pi}(s_{t})  \\
@@ -1057,7 +1074,7 @@ $$
 - [[00_Inbox/强化学习/马尔科夫决策过程#状态价值函数|状态价值函数]] $V^{\pi}(s_{t})$ 描述在当前状态下直接遵循策略 $\pi$ 所能获得的期望回报。
 - [[00_Inbox/强化学习/马尔科夫决策过程#动作价值函数|动作价值函数]] $Q^{\pi}(s_{t},a_{t})$ 描述了在当前状态下，选择某个特定动作，随后遵循策略 $\pi$ 所能获得的期望回报。
 
-由于两者仅在当前动作的选择方式上存在差异，因此它们之间的差值恰好反映了在当前状态下，主动选择某个特定动作，相对于按照当前策略采样动作所能带来的额外期望收益。
+因此，两者之间的差值恰好反映了在确定当前采取的动作之后，智能体对未来回报的预期发生了多大的变化。我们将这一变化称为该动作的优势。
 
 > [!definition|Definition] 优势函数 (Advantage Function)
 > 对于给定策略 $\pi$，定义状态 $s$ 下选取动作 $a$ 的优势函数为
@@ -1069,10 +1086,18 @@ $$
 > - 当 $A^{\pi}(s,a)<0$ 时，采取该动作所能获得的期望回报低于当前策略的平均水平。
 > - 当 $A^{\pi}(s,a)=0$ 时，采取该动作所能获得的期望回报与当前策略的平均水平一致。
 
-基于上述定义，我们可以发现，之前引入状态价值函数作为基线之后得到的学习信号，实际上恰好是优势函数的一个蒙特卡洛估计，并且满足
+根据上述定义，我们可以将引入状态价值函数作为基线之后的学习信号进一步分解为
+$$
+\begin{align}
+G_{t}-V^{\pi}(s_{t})&=Q^{\pi}(s_{t},a_{t})-V^{\pi}(s_{t})+G_{t}-Q^{\pi}(s_{t},a_{t}) \\
+&=\underbrace{A^{\pi}(s_{t},a_{t})}_{\text{当前动作优势}}+\underbrace{G_{t}-Q^{\pi}(s_{t},a_{t})}_{\text{后续随机性偏差}}
+\end{align}
+$$
+其中，根据 [[00_Inbox/强化学习/马尔科夫决策过程#动作价值函数|动作价值函数]] 的定义，第二项在给定状态和动作下条件期望为零。因此，令 $\hat{A}_{t}=G_{t}-V^{\pi}(s_{t})$，有
 $$
 \mathbb{E}_{\pi}[\hat{A}_{t}\mid s_{t},a_{t}]=A^{\pi}(s_{t},a_{t})
 $$
+由此可以发现，当我们使用状态价值函数作为基线时，REINFORCE 实际上已经在利用蒙特卡洛方法对优势函数进行了无偏估计。
 
 > [!tip] 优势函数的零期望性质
 > 回顾状态价值函数与动作价值函数之间的关系：
@@ -1088,11 +1113,21 @@ $$
 > $$
 > 这一性质是符合直觉的，如果我们使用当前策略的平均水平作为评价标准，那么按照当前策略采样动作所能获得的平均优势自然为零。
 
-现在，我们重新回到引入基线之后的策略梯度公式。令 $b(s_{t})=V^{\pi}(s_{t})$，可以得到
+现在，我们重新回到引入基线之后的策略梯度公式 $\ref{eq:8}$ 上了。令 $b(s_{t})=V^{\pi}(s_{t})$，可以得到
 $$
-\nabla_{\theta}J(\theta)=\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}\gamma^{t}(G_{t}-V^{\pi}(s_{t}))\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \right] 
+\begin{align}
+\nabla_{\theta}J(\theta)&=\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}\gamma^{t}(G_{t}-V^{\pi}(s_{t}))\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \right]  \\
+&=\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}\gamma^{t}\hat{A}_{t}\boldsymbol{u}_{t} \right] 
+\end{align}
 $$
-注意到，在给定状态 $s_{t}$ 和动作 $a_{t}$ 的情况下，动作的对数概率梯度已经确定，而未来的随机性仅影响回报 $G_{t}$。因此，利用全期望公式，我们可以将 $G_{t}-V^{\pi}(s_{t})$ 替换为其在给定状态和动作下的条件期望，从而得到使用优势函数表示的策略梯度公式：
+在给定状态 $s_{t}$ 和动作 $a_{t}$ 的情况下，动作的对数概率梯度$\boldsymbol{u}_{t}$已经确定，因此有
+$$
+\begin{align}
+\mathbb{E}_{\pi}[\hat{A}_{t}\boldsymbol{u}_{t}\mid s_{t},a_{t}]&=\mathbb{E}_{\pi}[\hat{A}_{t}\mid s_{t},a_{t}]\boldsymbol{u}_{t} \\
+&=A^{\pi}(s_{t},a_{t})\boldsymbol{u}_{t}
+\end{align}
+$$
+利用全期望公式，进一步对状态和动作求期望，就可以得到使用优势函数：
 $$
 \nabla_{\theta}J(\theta)=\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}\gamma^{t}A^{\pi}(s_{t},a_{t})\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \right] 
 $$
