@@ -950,9 +950,11 @@ $$
 $$
 暂时忽略与基线选择无关的折扣系数 $\gamma^{t}$，则引入基线之后的梯度估计$\ref{eq:6}$ 可以表示为
 $$
-\hat{\boldsymbol{g}}_{t}=(G_{t}-b(s_{t}))\boldsymbol{u}_{t}
+\hat{\boldsymbol{g}}_{t}=(G_{t}-b(s_{t}))\boldsymbol{u}_{t}=G_{t}\boldsymbol{u}_{t}-b(s_{t})\boldsymbol{u}_{t}
 $$
-注意，这里是在时间步 $s_{t}$ 下的梯度估计。我们的目标是找到一个合适的基线 $b(s_{t})$，使得上述梯度估计的方差尽可能小。
+观察这个表达式^[注意，这里是在时间步 $s_{t}$ 下的梯度估计。]，可以发现，虽然在给定状态的情况下，减去一个常数 $b(s_{t})$ 并不会改变回报 $G_{t}$ 的方差，但是由于 $\boldsymbol{u}_{t}$ 仍然随着采样动作的变化而变化，我们实际上是从原始梯度估计中减去了另一个具有零期望的随机向量。因此，通过合理的选择基线，我们就有可能使两者的随机波动相互抵消。
+
+**那么，什么样的基线能够使梯度估计的方差最小呢？**
 
 > [!note]- 如何衡量向量的方差？
 > 我们一般使用随机变量 $\boldsymbol{X}$ 各个分量的方差之和来估计向量整体的波动程度，即
@@ -980,7 +982,7 @@ b^{*}(s_{t})&=\arg\min_{b}\mathbb{E}\left[ \lVert (G_{t}-b)\boldsymbol{u}_{t} \r
 $$
 
 > [!tip]
-> 观察这个优化目标，可以发现这是一个非常简单的最小二乘问题。我们希望找到一个基线 $b$，使得其尽可能接近实际获得的回报 $G_{t}$，而每个采样结果所对应的权重，恰好是该动作的对数概率梯度的模长的平方。
+> 观察这个优化目标，可以发现这是一个加权最小二乘问题。我们希望找到一个基线 $b$，使得其尽可能接近实际获得的回报 $G_{t}$，而每个采样结果所对应的权重，恰好是该动作的对数概率梯度的模长的平方。
 
 上述优化目标有解析解，对 $b$ 求导并令导数为零^[$b$ 不是随机变量，因此可以提出来]，可以得到
 $$
@@ -992,7 +994,26 @@ b^{*}(s_{t})=\dfrac{\mathbb{E}\left[ G_{t}\lVert \boldsymbol{u}_{t} \rVert ^{2}_
 $$
 可以发现，最优基线是对当前状态下所有可能获得的回报，按照对应的对数概率梯度的模长平方进行加权平均得到的结果。
 
-虽然我们已经得到了理论上的最优基线，但在实际训练过程中，估计这一基线需要额外考虑每个采样动作对应的策略网络参数梯度，增加了计算的复杂度。如果我们暂时忽略不同动作之间的对数概率梯度模长的差异，认为在给定状态的情况下 $\lVert \boldsymbol{u}_{t} \rVert_{2}^{2}$ 近似为常数，那么最优基线可以近似为
+> [!note]- 最优基线的方差收益
+> 我们使用 $\hat{\boldsymbol{g}}^{0}_{t}$ 表示原始梯度估计，使用 $\hat{\boldsymbol{g}}_{t}^{b}$ 表示使用基线的梯度估计。由于引入基线不会改变梯度估计的期望，因此根据方差的定义有：
+> $$
+> \begin{align}
+> \operatorname{Var}[\hat{\boldsymbol{g}}_{t}^{b}\mid s] - \operatorname{Var}[\hat{\boldsymbol{g}}_{t}^{0}\mid s_{t}]&=\mathbb{E}\left[ ((G_{t}-b)^{2}-G_{t}^{2})\lVert \boldsymbol{u}_{t} \rVert _{2}^{2}\mid s_{t} \right] \\
+> &=b^{2}\mathbb{E}\left[ \lVert \boldsymbol{u}_{t} \rVert _{2}^{2}\mid s_{t} \right] - 2b\mathbb{E}\left[ G_{t}\lVert \boldsymbol{u}_{t} \rVert _{2}^{2}\mid s_{t} \right]  
+> \end{align}
+> $$
+> 这是一个关于 $b$ 的二次函数。当二次项系数大于零时，通过配方可以得到
+> $$
+> \operatorname{Var}[\hat{\boldsymbol{g}}_{t}^{b}\mid s_{t}]=\operatorname{Var}[\hat{\boldsymbol{g}}_{t}^{b^{*}}]+(b-b^{*})^{2}\mathbb{E}\left[ \lVert \boldsymbol{u}_{t} \rVert _{2}^{2} \mid s_{t}\right] 
+> $$
+> 其中 $b^{*}$ 就是前面推导得到的最优估计。因此，只要 $\lvert b-b^{*} \rvert<\lvert b^{*} \rvert$，就有
+> $$
+> \operatorname{Var}[\hat{\boldsymbol{g}}_{t}^{b}\mid s_{t}] < \operatorname{Var}[\hat{\boldsymbol{g}}_{t}^{0}\mid s_{t}]
+> $$
+
+虽然我们已经得到了理论上的最优基线，但在实际训练过程中，估计这一基线需要额外考虑每个采样动作对应的策略网络参数梯度，增加了计算的复杂度。回到上一节的结论，原始的 REINFORCE 算法实际上始终选择了零作为基线。因此，我们并不需要精确的获得最优基线。只要能找到一个比零更加接近最优基线的参考值^[当然，我们希望尽可能的接近最优值]，就能够降低当前状态下单步梯度估计的方差。
+
+如果我们暂时忽略不同动作之间的对数概率梯度模长的差异，认为在给定状态的情况下 $\lVert \boldsymbol{u}_{t} \rVert_{2}^{2}$ 近似为常数，那么最优基线可以近似为
 $$
 \begin{align}
 b^{*}(s_{t})&=\dfrac{\mathbb{E}\left[ G_{t}\lVert \boldsymbol{u}_{t} \rVert _{2}^{2}\mid s_{t} \right] }{\mathbb{E}\left[ \lVert \boldsymbol{u}_{t} \rVert ^{2}_{2}\mid s_{t} \right] } \\
