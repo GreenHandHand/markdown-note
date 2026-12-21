@@ -908,6 +908,89 @@ $$
 $$
 至此，我们证明了引入状态基线不会改变原始策略梯度的期望。然而，不同的基线虽然具有相同的期望梯度，却可能产生具有不同方差的梯度估计。**那么，我们应该如何选择基线 $b(s_{t})$，才能尽可能降低梯度估计的方差？**
 
+#### 如何选择基线
+
+为了简化分析，我们首先考虑在给定状态 $s_{t}$ 的情况下，如何最小化单个时间步所产生的梯度估计的方差。记当前动作的对数概率梯度为
+$$
+\boldsymbol{u}_{t}=\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t})
+$$
+暂时忽略与基线选择无关的折扣系数 $\gamma^{t}$，则引入基线之后的梯度估计$\ref{eq:6}$ 可以表示为
+$$
+\hat{\boldsymbol{g}}_{t}=(G_{t}-b(s_{t}))\boldsymbol{u}_{t}
+$$
+注意，这里是在时间步 $s_{t}$ 下的梯度估计。我们的目标是找到一个合适的基线 $b(s_{t})$，使得上述梯度估计的方差尽可能小。
+
+> [!note]- 如何衡量向量的方差？
+> 我们一般使用随机变量 $\boldsymbol{X}$ 各个分量的方差之和来估计向量整体的波动程度，即
+> $$
+> \begin{align}
+> \operatorname{Var}[\boldsymbol{X}]&=\sum_{i=1}^{d}\operatorname{Var}[X_{i}]  \\
+> &=\sum_{i=1}^{d}\left( \mathbb{E}[X_{i}^{2}]-\mathbb{E}^{2}[X_{i}] \right)  \\
+> &=\mathbb{E}\left[ \lVert \boldsymbol{X} \rVert _{2}^{2} \right] - \lVert \mathbb{E}[\boldsymbol{X}] \rVert _{2}^{2}
+> \end{align}
+> $$
+> 这也等价于随机向量 $\boldsymbol{X}$ 的协方差矩阵的迹。
+
+我们可以写出这个梯度估计的方差：
+$$
+\operatorname{Var}[\hat{\boldsymbol{g}}_{t}\mid s_{t}]=\mathbb{E}\left[ \lVert \hat{\boldsymbol{g}}_{2}^{2} \rVert \mid s_{t} \right] -\lVert \mathbb{E}[\hat{\boldsymbol{g}}_{t}\mid s_{t}] \rVert _{2}^{2}
+$$
+注意到，我们已经证明了引入基线不会改变梯度估计的期望，因此上式中的第二项与基线的选择无关。这意味着，最小化梯度估计的方差等价于最小化梯度估计的二阶矩。
+
+于是我们可以得到如下关于基线的优化目标：
+$$
+\begin{align}
+b^{*}(s_{t})&=\arg\min_{b}\mathbb{E}\left[ \lVert (G_{t}-b)\boldsymbol{u}_{t} \rVert _{2}^{2}\mid s_{t} \right]  \\
+&=\arg\min_{b}\mathbb{E}[(G_{t}-b)^{2}\lVert \boldsymbol{u}_{t} \rVert _{2}^{2}\mid s_{t}]
+\end{align}
+$$
+
+> [!tip]
+> 观察这个优化目标，可以发现这是一个非常简单的最小二乘问题。我们希望找到一个基线 $b$，使得其尽可能接近实际获得的回报 $G_{t}$，而每个采样结果所对应的权重，恰好是该动作的对数概率梯度的模长的平方。
+
+上述优化目标有解析解，对 $b$ 求导并令导数为零^[$b$ 不是随机变量，因此可以提出来]，可以得到
+$$
+\mathbb{E}\left[ -2(G_{t}-b)\lVert \boldsymbol{u}_{t} \rVert _{2}^{2} \mid s_{t}\right] =0
+$$
+整理得到
+$$
+b^{*}(s_{t})=\dfrac{\mathbb{E}\left[ G_{t}\lVert \boldsymbol{u}_{t} \rVert ^{2}_{2}\mid s_{t} \right] }{\mathbb{E}\left[ \lVert \boldsymbol{u}_{t} \rVert _{2}^{2}\mid s_{t} \right] }
+$$
+可以发现，最优基线是对当前状态下所有可能获得的回报，按照对应的对数概率梯度的模长平方进行加权平均得到的结果。
+
+虽然我们已经得到了理论上的最优基线，但在实际训练过程中，估计这一基线需要额外考虑每个采样动作对应的策略网络参数梯度，增加了计算的复杂度。如果我们暂时忽略不同动作之间的对数概率梯度模长的差异，认为在给定状态的情况下 $\lVert \boldsymbol{u}_{t} \rVert_{2}^{2}$ 近似为常数，那么最优基线可以近似为
+$$
+\begin{align}
+b^{*}(s_{t})&=\dfrac{\mathbb{E}\left[ G_{t}\lVert \boldsymbol{u}_{t} \rVert _{2}^{2}\mid s_{t} \right] }{\mathbb{E}\left[ \lVert \boldsymbol{u}_{t} \rVert ^{2}_{2}\mid s_{t} \right] } \\
+&\approx \mathbb{E}[G_{t}\mid s_{t}] \\
+&=V^{\pi}(s_{t})
+\end{align}
+$$
+这一结果恰好对应了我们在 [[00_Inbox/强化学习/马尔科夫决策过程#价值函数|马尔科夫决策过程]] 中定义的**状态价值函数** (State Value Function)，即智能体从当前状态出发，遵循当前策略所能获得的期望回报。
+
+> [!note]- 状态价值函数什么时候是最优基线？
+> 我们前面做了一个简化，忽略了 $\lVert \boldsymbol{u}_{t} \rVert$ 的影响，发现最优基线可以近似为 $V^{\pi}(s_{t})$。那么我们到底和精确的最优基线差了多少？
+>
+> 利用协方差的定义，我们可以将最优基线进一步写为
+> $$
+> b^{*}(s_{t})=V^{\pi}(s_{t})+\dfrac{\operatorname{Cov}(G_{t},\lVert \boldsymbol{u}_{t} \rVert _{2}^{2}\mid s_{t})}{\mathbb{E}\left[ \lVert \boldsymbol{u}_{t} \rVert _{2}^{2} \right] \mid s_{t}}
+> $$
+> 因此，当回报与对数概率梯度的模长平方在给定的状态下不相关时，状态价值函数恰好就是最优基线。*不过，这里是在单个时间步在的梯度估计，整条轨迹的梯度估计还需要额外考虑不同时间步之间的协方差*。
+
+因此，在实际引用中，我们通常选择状态价值函数 $V^{\pi}(s_{t})$ 作为基线，并使用
+$$
+G_{t}-V^{\pi}(s_{t})
+$$
+作为评价当前动作表现的学习信号。
+
+### 优势函数
+
+当我们选择状态价值函数 $V^{\pi}(s_{t})$ 作为基线时，REINFORCE 在每个时间步所使用的学习信号变为了
+$$
+G_{t}-V^{\pi}(s_{t})
+$$
+其中，$G_{t}$ 是智能体实际获得的回报，而 $V^{\pi}(s_{t})$ 是智能体从当前状态出发，遵循当前策略所能获得的期望回报。两者之差反映了这一次采样所获得的回报相对于当前策略平均表现的好坏。
+
 ## 算法分析
 
 [^1]: 在实际训练中，我们需要更新的是神经网络的参数 $\theta$。基于链式法则，有
