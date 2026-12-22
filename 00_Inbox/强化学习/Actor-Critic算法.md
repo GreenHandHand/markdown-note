@@ -108,11 +108,11 @@ $$
 回顾 [[00_Inbox/强化学习/REINFORCE算法#REINFORCE with Baseline 算法|REINFORCE with Baseline]] 中策略网络与价值网络的更新方式，对于单个时间步，有
 $$
 \begin{align}
--\nabla_{\theta}\mathcal{L}_{\pi,t}&=\gamma^{t}(G_{t}-V_{\omega}(s_{t}))\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \\
--\nabla_{\omega}\mathcal{L}_{V,t}&=(G_{t}-V_{\omega}(s_{t}))\nabla_{\omega}V_{\omega}(s_{t})
+-\nabla_{\theta}\mathcal{L}_{\pi,t}&=\gamma^{t}\underbrace{(G_{t}-V_{\omega}(s_{t}))}_{\hat{A}_{t}^{\text{MC}}}\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \\
+-\nabla_{\omega}\mathcal{L}_{V,t}&=\underbrace{(G_{t}-V_{\omega}(s_{t}))}_{\hat{A}_{t}^{\text{MC}}}\nabla_{\omega}V_{\omega}(s_{t})
 \end{align}
 $$
-在上一节中，我们利用 TD 误差代替了蒙特卡洛方法得到的优势估计，使得策略网络可以在每一步交互之后进行更新。
+在上一节中，我们利用 TD 误差 $\hat{A}_{t}^{\text{TD}}$ 代替了蒙特卡洛方法得到的优势估计 $\hat{A}^{\text{MC}}_{t}$，使得策略网络可以在每一步交互之后进行更新。
 
 然而，价值网络的训练仍然需要依赖完整的回报 $G_{t}$。**那么，我们能否使用相同的方式来更新价值网络？**
 
@@ -142,5 +142,3 @@ $$
 
 > [!info] 自举
 > 注意到，此时价值网络的学习目标中包含了价值网络自身的预测结果。这种利用已有价值估计来更新其他价值估计的方法称为**自举** (Bootstrapping)。事实上，我们在 [[00_Inbox/强化学习/时序差分算法#Sarsa 算法|Sarsa]]、[[00_Inbox/强化学习/时序差分算法#Q-learning 算法|Q-learning]] 以及 [[00_Inbox/强化学习/DQN算法|DQN算法]] 都采用了这种思想。
-
-
