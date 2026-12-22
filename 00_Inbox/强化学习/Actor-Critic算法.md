@@ -19,13 +19,13 @@ $$
 $$
 将回报 $G_{t}$ 展开一步可以得到
 $$
-\hat{A}_{t}^{\text{MC}}=r_{t}+\gamma G_{t+1}-V_{\omega}(s_{t})
+\hat{A}_{t}^{\text{MC}}=r_{t}+\gamma G_{t+1}-V_{\omega}(s_{t})
 $$
 注意到，在智能体执行动作 $a_{t}$ 之后，我们就已经获得了即时奖励 $r_{t}$ 和下一状态 $s_{t+1}$，此时唯一未知的就是剩余回报 $G_{t+1}$。
 
 二者恰好就是价值网络所预测的内容。因此，我们可以利用 $V_{\omega}(s_{t+1})$ 来估计 $G_{t+1}$，得到
 $$
-\hat{A}_{t}^{\text{TD}}=r_{t}+\gamma V_{\omega}(s_{t+1})-V_{\omega}(s_{t})
+\hat{A}_{t}^{\text{TD}}=r_{t}+\gamma V_{\omega}(s_{t+1})-V_{\omega}(s_{t})\tag{1}
 $$
 这个值恰好就是 [[00_Inbox/强化学习/时序差分算法|时序差分算法]] 中的**时序差分误差** (TD Error)，记为 $\delta_{t}$。
 
@@ -74,3 +74,73 @@ $$
 > 这意味着，当状态价值函数估计准确时，**TD 误差是优势函数的无偏估计。**
 >
 > *与蒙特卡洛估计类似，单次采样的 TD 误差仍然可能受到环境随机性的影响。即使一个动作具有正优势，某次执行该动作得到的 TD 误差也可能为负*。
+
+> [!Question]- 价值网络的估计误差是否会导致策略梯度产生偏差？
+> 在 [[00_Inbox/强化学习/REINFORCE算法#^70e0f4|REINFORCE with Baseline]] 中，我们曾经证明，即使价值网络无法准确地估计状态价值函数，只要基线与当前采样动作无关，就不会改变策略梯度的期望。 **那么，这一性质在 Actor-Critic 中是否仍然成立？**
+>
+> 假设价值网络的估计误差为
+> $$
+> \varepsilon(s)=V_{\omega}(s)-V^{\pi}(s)
+> $$
+> 将其代入 TD 误差，可以得到
+> $$
+> \begin{align}
+> \delta_{t}&=r_{t}+\gamma V_{\omega}(s_{t+1})-V_{\omega}(s_{t}) \\
+> &=r_{t}+\gamma V^{\pi}(s_{t+1})-V^{\pi}(s_{t})+\gamma\varepsilon(s_{t+1})-\varepsilon(s_{t})
+> \end{align}
+> $$
+> 可以发现，此时价值网络的估计误差是通过两个不同的位置影响策略梯度。
+> 1. **当前状态的估计误差 $\varepsilon(s_{t})$**  
+> 与之前的基线完全相同，这一项与当前采样动作无关。根据 [[00_Inbox/强化学习/REINFORCE算法#^9558d8|对数概率的零期望性质]]，有
+> $$
+>   \mathbb{E}_{a_{t}\sim \pi_{\theta}}[\varepsilon(s_{t})\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t})\mid s_{t}]=0
+>   $$
+> 因此，这一部分不会引入策略梯度偏差。
+> 2. **下一状态的估计误差 $\varepsilon(s_{t+1})$**  
+> 由于下一状态 $s_{t+1}$ 的分布与当前选择的动作 $a_{t}$ 有关，我们通常无法保证
+> $$
+>   \mathbb{E}_{\pi}[\varepsilon(s_{t+1})\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t})\mid s_{t}]=0
+>   $$
+> 因此，这一部分可能引入策略梯度偏差。但是随着价值网络的逐渐准确，由价值估计引入的偏差也会相应减小。
+
+## Actor-Critic 算法
+
+回顾 [[00_Inbox/强化学习/REINFORCE算法#REINFORCE with Baseline 算法|REINFORCE with Baseline]] 中策略网络与价值网络的更新方式，对于单个时间步，有
+$$
+\begin{align}
+-\nabla_{\theta}\mathcal{L}_{\pi,t}&=\gamma^{t}(G_{t}-V_{\omega}(s_{t}))\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \\
+-\nabla_{\omega}\mathcal{L}_{V,t}&=(G_{t}-V_{\omega}(s_{t}))\nabla_{\omega}V_{\omega}(s_{t})
+\end{align}
+$$
+在上一节中，我们利用 TD 误差代替了蒙特卡洛方法得到的优势估计，使得策略网络可以在每一步交互之后进行更新。
+
+然而，价值网络的训练仍然需要依赖完整的回报 $G_{t}$。**那么，我们能否使用相同的方式来更新价值网络？**
+
+### 利用时序差分训练价值网络
+
+在 [[00_Inbox/强化学习/REINFORCE算法#REINFORCE with Baseline 算法|REINFORCE with Baseline]] 中，我们将实际采样得到的回报 $G_{t}$ 作为价值网络的学习目标，通过最小化均方误差来训练价值网络：
+$$
+\mathcal{L}_{V,t}(\omega)=\dfrac{1}{2}(G_{t}-V_{\omega}(s_{t}))^{2}
+$$
+既然我们可以利用下一状态的价值来估计剩余回报，那么同样可以利用这一估计来构造价值网络的学习目标。
+
+> [!definition|Definition] 时序差分目标
+> 我们定义**时序差分目标** (TD Target) 为
+> $$
+> y_{t}=r_{t}+\gamma V_{\omega}(s_{t+1})
+> $$
+> 特别的，当 $s_{t+1}$ 为终止状态时，之后不再产生奖励，因此令 $V_{\omega}(s_{t+1})=0$。
+
+将 $G_{t}$ 替换为 TD Target，可以得到
+$$
+\mathcal{L}_{V,t}(\omega)=\dfrac{1}{2}(r_{t}+\gamma V_{\omega}(s_{t+1})-V_{\omega}(s_{t}))^{2}\tag{2}
+$$
+在更新价值网络时，将 TD Target 视为常量，对上述损失函数求梯度，有
+$$
+-\nabla_{\omega}\mathcal{L}_{V,t}=(r_{t}+\gamma V_{\omega}(s_{t+1})-V_{\omega}(s_{t}))\nabla_{\omega}V_{\omega}(s_{t})
+$$
+
+> [!info] 自举
+> 注意到，此时价值网络的学习目标中包含了价值网络自身的预测结果。这种利用已有价值估计来更新其他价值估计的方法称为**自举** (Bootstrapping)。事实上，我们在 [[00_Inbox/强化学习/时序差分算法#Sarsa 算法|Sarsa]]、[[00_Inbox/强化学习/时序差分算法#Q-learning 算法|Q-learning]] 以及 [[00_Inbox/强化学习/DQN算法|DQN算法]] 都采用了这种思想。
+
+
