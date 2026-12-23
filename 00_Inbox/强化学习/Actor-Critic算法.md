@@ -348,13 +348,21 @@ $$
 $$
 注意到，第一项恰好就是我们在 Actor-Critic 算法中得到的时序差分估计。因此，有
 $$
-\hat{A}_{t}^{\text{MC}}=\hat{A}_{t}^{\text{TD}}+\gamma(G_{t+1}-V^{\pi}(s_{t+1}))
+\hat{A}_{t}^{\text{MC}}=\hat{A}_{t}^{\text{TD}}+\gamma(G_{t+1}-V^{\pi}(s_{t+1}))\tag{5}
 $$
-根据状态价值函数的定义，给定下一状态 $s_{t+1}$，有
+记一次与环境的交互为 $X_{t}=(s_{t},a_{t},r_{t},s_{t+1})$。给定 $X_{t}$ 后，时序差分估计 $\hat{A}_{t}^{\text{TD}}$ 已经确定，唯一尚未确定的部分就是剩余回报 $G_{t+1}$。
+
+根据马尔科夫性质以及状态价值函数的定义，有
 $$
-\mathbb{E}_{\pi}[G_{t+1}-V^{\pi}(s_{t+1})\mid s_{t+1}]=0
+\mathbb{E}_{\pi}[G_{t+1}\mid X_{t}]=\mathbb{E}_{\pi}[G_{t+1}\mid s_{t+1}]=V^{\pi}(s_{t+1})
 $$
-因此，利用时序差分估计替代蒙特卡洛估计，实际上是在保持优势估计期望不变的情况，移除了剩余回报的随机波动。
+因此，对上述分解式 $\ref{eq:5}$ 两边同时取条件期望，可以得到
+$$
+\mathbb{E}_{\pi}[\hat{A}_{t}^{\text{MC}}\mid X_{t}]=\hat{A}^{\text{TD}}_{t}
+$$
+这意味着，时序差分估计恰好是给定一步环境交互后，蒙特卡洛估计的条件期望。
+
+通过这种方式，我们保留了当前动作与环境交互所产生的随机性，同时消除了后续交互过程中随机性对优势估计的影响。
 
 > [!tip] 直观理解
 > 给定当前状态 $s_{t}$ 和动作 $a_{t}$，回报 $G_{t}$ 的随机性主要来自两个部分：
@@ -368,23 +376,70 @@ $$
 > $$
 > \operatorname{Var}(X)=\operatorname{Var}(\mathbb{E}[X\mid Y]) + \mathbb{E}[\operatorname{Var}(X\mid Y)]
 > $$
-> 在给定当前状态 $s_{t}$ 和动作 $a_{t}$ 的情况下，进一步给定即时奖励 $r_{t}$ 和下一状态 $s_{t+1}$，根据马尔可夫性质，有
+> 根据全方差公式，有
 > $$
 > \begin{align}
-> \mathbb{E}_{\pi}[\hat{A}_{t}^{\text{MC}}\mid s_{t},a_{t},r_{t},s_{t+1}] &= r_{t} + \gamma \mathbb{E}_{\pi}[G_{t+1}\mid s_{t+1}]-V^{\pi}(s_{t}) \\
-> &=r_{t} + \gamma V^{\pi}(s_{t+1})-V^{\pi}(s_{t}) \\
-> &=\hat{A}_{t}^{\text{TD}}
+> &\operatorname{Var}_{\pi}(\hat{A}_{t}^{\text{MC}}\mid s_{t},a_{t}) \\
+> =&\operatorname{Var}_{\pi}\left( \mathbb{E}_{\pi}[\hat{A}_{t}^{\text{MC}}\mid X_{t}] \mid s_{t},a_{t}\right) + \mathbb{E}_{\pi}\left[ \operatorname{Var}_{\pi}(\hat{A}_{t}^{\text{MC}}\mid X_{t})\mid s_{t},a_{t} \right] 
 > \end{align}
 > $$
-> 同时，由于此时唯一尚未确定的部分为剩余回报 $G_{t+1}$，有
+> 根据之前的推导，给定 $X_{t}$ 后，有
 > $$
 > \begin{align}
-> &\operatorname{Var}_{\pi}(\hat{A}_{t}^{\text{MC}}\mid s_{t}, a_{t}) \\
->  =& \operatorname{Var}_{\pi}(\hat{A}_{t}^{\text{TD}}\mid s_{t},a_{t}) + \gamma^{2}\mathbb{E}_{\pi}[\operatorname{Var}_{\pi}(G_{t+1}\mid s_{t+1})\mid s_{t},a_{t}]
+> \mathbb{E}_{\pi}[\hat{A}_{t}^{\text{MC}}\mid X_{t}]&=\hat{A}_{t}^{\text{TD}} \\
+> \operatorname{Var}_{\pi}(\hat{A}_{t}^{MC}\mid X_{t})&=\operatorname{Var}_{\pi}(r_{t}+\gamma G_{t+1}-V^{\pi}(s_{t})\mid X_{t}) \\
+> &=\gamma^{2}\operatorname{Var}_{\pi}(G_{t+1}\mid X_{t}) \\
+> &=\gamma^{2}\operatorname{Var}_{\pi}(G_{t+1}\mid s_{t+1})
+> \end{align}
+> $$
+> 将其代入全方差公式中，得到
+> $$
+> \begin{align}
+> &\operatorname{Var}_{\pi}(\hat{A}_{t}^{\text{MC}}\mid s_{t},a_{t}) \\
+> =&\operatorname{Var}_{\pi}(\hat{A}_{t}^{\text{TD}}\mid s_{t},a_{t}) + \gamma^{2} \mathbb{E}_{\pi}\left[ \operatorname{Var}_{\pi p}(G_{t+1}\mid s_{t+1})\mid s_{t},a_{t} \right] 
 > \end{align}
 > $$
 > 由于方差具有非负性，因此
 > $$
 > \operatorname{Var}_{\pi}(\hat{A}_{t}^{\text{TD}}\mid s_{t},a_{t}) \leqslant \operatorname{Var}_{\pi}(\hat{A}_{t}^{\text{MC}}\mid s_{t},a_{t})
 > $$
-> 此外，由于给定 $s_{t},a_{t}$ 后，动作的对数概率梯度 $\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t})$ 已经确定，因此上述结论同样适用于单个时间步的策略梯度估计。
+
+### 偏差与方差的权衡
+
+在上述分析中，我们始终假设价值网络能够准确地表示真实的状态价值函数。然而，在实际训练过程中，价值网络本身也需要通过与环境交互进行学习。
+
+那么，当价值网络存在估计误差时，引入自举又会带来怎样的影响？
+
+让我们重新观察两种优势估计方式。
+$$
+\begin{align}
+\hat{A}_{t}^{\text{MC}}&=r_{t}+\gamma G_{t+1}-V_{\omega}(s_{t}) \\
+\hat{A}_{t}^{\text{TD}}&=r_{t}+\gamma V_{\omega}(s_{t+1})-V_{\omega}(s_{t_{1}})
+\end{align}
+$$
+两者唯一的区别在于对剩余回报的估计方式。以真实的状态价值 $V^{\pi}(s_{t+1})$ 为参考，我们可以分别将这两项分解为
+$$
+\begin{align}
+G_{t+1}&=V^{\pi}(s_{t+1})+\underbrace{(G_{t+1}-V^{\pi}(s_{t+1}))}_{\footnotesize\text{采样误差}} \\
+V_{\omega}(s_{t+1})&=V^{\pi}(s_{t+1})+\underbrace{(V_{\omega}(s_{t+1})-V^{\pi}(s_{t+1}))}_{\footnotesize\text{价值估计误差}}
+\end{align}
+$$
+可以发现，引入自举，实际上是利用价值网络的估计误差替代了剩余回报的采样误差。
+- 对于蒙特卡洛估计，尽管单次采样得到的回报可能具有较大的波动，但给定下一状态，其采样误差的期望为零。
+- 对于时序差分估计，我们消除了后续采样带来的随机波动，但价值网络的估计误差却可能具有系统性的偏差。
+
+根据之前的分析，由于下一状态的分布与当前动作有关，这一估计误差可能进一步导致策略梯度产生偏差。
+
+因此，当价值网络足够准确时，我们通常可以通过引入较小的偏差，换取估计方差的显著降低。这就是强化学习中常见的**偏差与方差的权衡** (Bias-Variance Trade-off)。
+
+> [!summary] 从 REINFORCE 到 Actor-Critic
+> 回顾整个算法的推导过程，我们始终在尝试更加准确的评价当前动作对未来回报的影响。
+> - Reward-to-go：移除当前动作无法影响的历史奖励。
+> - Baseline：移除执行当前动作之前就已经能够预期的收益。
+> - Bootstrapping：利用价值网络对未来回报的预测，减少后续交互过程中随机性对当前动作评价的影响。
+> 
+> 前两种方法在保持策略梯度期望不变的情况下改善了估计方式。而自举进一步使我们能够提前评价当前动作，代价是策略梯度估计的准确性开始依赖于价值网络的预测能力。
+
+在蒙特卡洛方法中，我们需要采样完整的轨迹来计算回报。而在单步 Actor-Critic 算法中，我们仅采样一步就开始利用价值网络预测剩余回报。
+
+实际上，这两种方法分别代表了liang'zhog
