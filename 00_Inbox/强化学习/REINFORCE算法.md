@@ -1297,7 +1297,7 @@ $$
 > \begin{align}
 > R(\tau)&=R_{<t}+\gamma^{t}G_{t} \\
 > &=R_{<t}+\gamma^{t}V^{\pi}(s_{t})+\gamma^{t}(G_{t}-V^{\pi}(s_{t})) \\
-> &=\underbrace{R_{<t}}_{\tiny\text{过去的奖励}}+\gamma^{t}\underbrace{V^{\pi}(s_{t})}_{\tiny\text{当前状态的价值}} +\gamma^{t}\underbrace{A^{\pi}(s_{t},a_{t})}_{\tiny\text{当前动作的优势}} +\gamma^{t}\underbrace{(G_{t}-Q^{\pi}(s_{t},a_{t}))}_{\tiny\text{回报的随机波动}}
+> &=\underbrace{R_{<t}}_{\footnotesize\text{过去的奖励}}+\gamma^{t}\underbrace{V^{\pi}(s_{t})}_{\footnotesize\text{当前状态的价值}} +\gamma^{t}\underbrace{A^{\pi}(s_{t},a_{t})}_{\footnotesize\text{当前动作的优势}} +\gamma^{t}\underbrace{(G_{t}-Q^{\pi}(s_{t},a_{t}))}_{\footnotesize\text{回报的随机波动}}
 > \end{align} 
 > $$
 > 其中，$R_{<t}=\sum_{k=0}^{t-1}\gamma^{k}r_{k}$ 表示当前动作发生之前已经获得的折扣奖励之和。
@@ -1324,7 +1324,7 @@ $$
 这个问题将我们带回了之前学习过的 [[00_Inbox/强化学习/时序差分算法|时序差分]] 方法，并由此引出 [[00_Inbox/强化学习/Actor-Critic算法|Actor-Critic 算法]]。
 
 [^1]: 在实际训练中，我们需要更新的是神经网络的参数 $\theta$。基于链式法则，有
-$$
-\nabla_{\theta}\mathcal{L}=\left( \dfrac{\partial \boldsymbol{z}}{\partial \theta} \right) ^{\top}\nabla_{\boldsymbol{z}}\mathcal{L} 
-$$
+	$$
+	\nabla_{\theta}\mathcal{L}=\left( \dfrac{\partial \boldsymbol{z}}{\partial \theta} \right) ^{\top}\nabla_{\boldsymbol{z}}\mathcal{L} 
+	$$
 	其中，$\nabla_{\boldsymbol{z}}\mathcal{L}$ 描述损失函数对网络输出提供的梯度信号，而前面的雅可比矩阵则由具体的神经网络结构决定。因此，通过分析 logits 的梯度，我们可以暂时忽略具体的网络结构，直接观察不同学习方法向神经网络提供了什么样的训练信号。
