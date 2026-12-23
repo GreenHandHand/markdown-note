@@ -13,7 +13,7 @@ Actor-Critic (AC) 是一类将策略学习与价值估计相结合的强化学�
 
 ## 从蒙特卡洛到时序差分
 
-回顾之前在 [[00_Inbox/强化学习/REINFORCE算法#REINFORCE with Baseline 算法|REINFORCE with Baseline]] 中对优势函数的蒙特卡洛估计：
+回顾之前在 [[00_Inbox/强化学习/REINFORCE算法#策略网络与价值网络的联合训练|REINFORCE with Baseline]] 中对优势函数的蒙特卡洛估计：
 $$
 \hat{A}_{t}^{\text{MC}}=G_{t}-V_{\omega}(s_{t})
 $$
@@ -27,10 +27,10 @@ $$
 $$
 \hat{A}_{t}^{\text{TD}}=r_{t}+\gamma V_{\omega}(s_{t+1})-V_{\omega}(s_{t})\tag{1}
 $$
-这个值恰好就是 [[00_Inbox/强化学习/时序差分算法|时序差分算法]] 中的**时序差分误差** (TD Error)，记为 $\delta_{t}$。
+这个值恰好就是 [[00_Inbox/强化学习/时序差分算法#时序差分|时序差分算法]] 中的**时序差分误差** (TD Error)，记为 $\delta_{t}$。
 
 > [!tip]- 为什么可以使用状态价值函数来估计回报？
-> 回顾状态价值函数的定义：
+> 回顾 [[00_Inbox/强化学习/马尔科夫决策过程#状态价值函数|状态价值函数]] 的定义：
 > $$
 > V^{\pi}(s_{t})=\mathbb{E}_{\pi}[G_{t}\mid s_{t}]
 > $$
@@ -66,7 +66,7 @@ $$
 > 因此，给定当前状态 $s_{t}$ 和动作 $a_{t}$，对 TD 误差取条件期望，可以得到
 > $$
 > \begin{align}
-> \mathbb{E}_{\pi}[\delta_{t}\mid s_{t},a_{t}]&=\mathbb{E}[r_{t}+\gamma V^{\pi}(s_{t+1})\mid s_{t},a_{t}]-V^{\pi}(s_{t}) \\
+> \mathbb{E}_{\pi}[\delta_{t}\mid s_{t},a_{t}]&=\mathbb{E}_{\pi}[r_{t}+\gamma V^{\pi}(s_{t+1})\mid s_{t},a_{t}]-V^{\pi}(s_{t}) \\
 > &=Q^{\pi}(s_{t},a_{t})-V^{\pi}(s_{t}) \\
 > &=A^{\pi}(s_{t},a_{t})
 > \end{align}
@@ -93,26 +93,28 @@ $$
 > 1. **当前状态的估计误差 $\varepsilon(s_{t})$**  
 > 与之前的基线完全相同，这一项与当前采样动作无关。根据 [[00_Inbox/强化学习/REINFORCE算法#^9558d8|对数概率梯度的零期望性质]]，有
 > $$
-> \mathbb{E}_{a_{t}\sim \pi_{\theta}}[\varepsilon(s_{t})\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t})\mid s_{t}]=0
+> \mathbb{E}_{a_{t}\sim \pi_{\theta}(\cdot\mid s_{t})}[\varepsilon(s_{t})\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t})\mid s_{t}]=\boldsymbol{0}
 > $$
 > 因此，这一部分不会引入策略梯度偏差。
 > 2. **下一状态的估计误差 $\varepsilon(s_{t+1})$**  
 > 由于下一状态 $s_{t+1}$ 的分布与当前选择的动作 $a_{t}$ 有关，我们通常无法保证
 > $$
-> \mathbb{E}_{\pi}[\varepsilon(s_{t+1})\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t})\mid s_{t}]=0
+> \mathbb{E}_{\pi}[\varepsilon(s_{t+1})\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t})\mid s_{t}]=\boldsymbol{0}
 > $$
 > 因此，这一部分可能引入策略梯度偏差。但是随着价值网络的逐渐准确，由价值估计引入的偏差也会相应减小。
 
+^acb1a5
+
 ## Actor-Critic 算法
 
-回顾 [[00_Inbox/强化学习/REINFORCE算法#REINFORCE with Baseline 算法|REINFORCE with Baseline]] 中策略网络与价值网络的更新方式，对于单个时间步，有
+回顾 [[00_Inbox/强化学习/REINFORCE算法#策略网络与价值网络的联合训练|REINFORCE with Baseline]] 中策略网络与价值网络的更新方式，对于单个时间步，有
 $$
 \begin{align}
 -\nabla_{\theta}\mathcal{L}_{\pi,t}&=\gamma^{t}\underbrace{(G_{t}-V_{\omega}(s_{t}))}_{\hat{A}_{t}^{\text{MC}}}\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \\
 -\nabla_{\omega}\mathcal{L}_{V,t}&=\underbrace{(G_{t}-V_{\omega}(s_{t}))}_{\hat{A}_{t}^{\text{MC}}}\nabla_{\omega}V_{\omega}(s_{t})
 \end{align}
 $$
-在上一节中，我们利用 TD 误差 $\hat{A}_{t}^{\text{TD}}$ 代替了蒙特卡洛方法得到的优势估计 $\hat{A}^{\text{MC}}_{t}$，使得策略网络可以在每一步交互之后进行更新。
+在上一节中，我们利用式 $\ref{eq:1}$ 中的 TD 误差 $\hat{A}_{t}^{\text{TD}}$ 代替了蒙特卡洛方法得到的优势估计 $\hat{A}_{t}^{\text{MC}}$，使得策略网络可以在每一步交互之后进行更新。
 
 既然我们已经得到了优势函数 $A^{\pi}(s_{t},a_{t})$ 的时序差分估计，那么我们是否可以直接将上述两个更新公式中的蒙特卡洛估计替换为时序差分估计？
 
@@ -133,7 +135,7 @@ $$
 $$
 \omega\leftarrow \omega+ \alpha_{\omega}\left( \underbrace{r_{t}+\gamma V_{\omega}(s_{t+1})}_{\text{学习目标}}-V_{\omega}(s_{t}) \right) \nabla_{\omega}V_{\omega}(s_{t})
 $$
-可以发现，价值网络仍然在利用预测误差修正自身对当前价值的估计。与 [[00_Inbox/强化学习/REINFORCE算法#REINFORCE with Baseline 算法|REINFORCE with Baseline]] 相比，其学习目标发生了变化：
+可以发现，价值网络仍然在利用预测误差修正自身对当前价值的估计。与 [[00_Inbox/强化学习/REINFORCE算法#利用蒙特卡洛方法估计状态价值函数|REINFORCE with Baseline]] 相比，其学习目标发生了变化：
 $$
 G_{t}=r_{t}+\gamma G_{t+1}\implies y_{t}=r_{t}+\gamma V_{\omega}(s_{t+1})
 $$
@@ -146,7 +148,7 @@ $$
 > $$
 > 特别地，当 $s_{t+1}$ 为终止状态时，之后不再产生奖励，因此令 $V_{\omega}(s_{t+1})=0$。
 
-将价值网络的损失函数中的目标 $G_{t}$ 替换为 TD Target，可以得到
+将 [[00_Inbox/强化学习/REINFORCE算法#利用蒙特卡洛方法估计状态价值函数|价值网络的损失函数]] 中的目标 $G_{t}$ 替换为 TD Target，可以得到
 $$
 \mathcal{L}_{V,t}(\omega)=\dfrac{1}{2}(r_{t}+\gamma V_{\omega}(s_{t+1})-V_{\omega}(s_{t}))^{2}\tag{3}
 $$
@@ -167,7 +169,7 @@ $$
 >
 > 即使我们无法直接获取真实的状态价值，也可以利用实际观测到的奖励和已有的下一状态价值估计，构造一个新的学习目标，并据此修正当前状态的价值估计。
 >
-> 事实上，这与我们之前在 [[00_Inbox/强化学习/动态规划算法|动态规划算法]] 中学习过的策略评估具有相同的思想：
+> 事实上，这与我们之前在 [[00_Inbox/强化学习/动态规划算法#策略评估|动态规划算法]] 中学习过的策略评估具有相同的思想：
 > $$
 > V_{k+1}(s)=\mathbb{E}_{\pi}[r_{t}+\gamma V_{k}(s_{t+1})\mid s_{t}=s]
 > $$
@@ -200,12 +202,12 @@ $$
 \mathcal{L}_{V,t}(\omega)&=\dfrac{1}{2}(y_{t}-V_{\omega}(s_{t}))^{2}
 \end{align}
 $$
-其中 $y_{t}=r_{t}+\gamma V_{\omega}(s_{t+1}),\delta_{t}=y_{t}-V_{\omega}(s_{t})$。
+其中 $y_{t}=r_{t}+\gamma V_{\omega}(s_{t+1}),\quad \delta_{t}=y_{t}-V_{\omega}(s_{t})$。
 
-需要注意的是，与 [[00_Inbox/强化学习/REINFORCE算法#REINFORCE with Baseline 算法|REINFORCE with Baseline]] 不同，此时价值网络的学习目标 $y_{t}$ 也依赖于价值网络自身的参数 $\omega$。因此，在利用自动微分机制计算梯度时，我们需要额外考虑这一部分的梯度传播。
+需要注意的是，与 [[00_Inbox/强化学习/REINFORCE算法#利用蒙特卡洛方法估计状态价值函数|REINFORCE with Baseline]] 不同，此时价值网络的学习目标 $y_{t}$ 也依赖于价值网络自身的参数 $\omega$。因此，在利用自动微分机制计算梯度时，我们需要额外考虑这一部分的梯度传播。
 
 > [!Question] 为什么要阻断 TD Target 的梯度传播？
-> 将价值网络的损失函数展开：
+> 将价值网络的损失函数 $\ref{eq:3}$ 展开：
 > $$
 > \mathcal{L}_{V,t}=\dfrac{1}{2}(r_{t}+\gamma V_{\omega}(s_{t+1})-V_{\omega}(s_{t}))^{2}
 > $$
@@ -219,10 +221,10 @@ $$
 > 可以发现，此时价值网络可以通过两种方式来减小预测误差：
 > 1. 调整当前状态的价值估计，使其更加接近学习目标；
 > 2. 调整下一状态的价值估计，使学习目标反过来接近当前预测。
-> 
+>
 > **那么，通过调整学习目标来减小预测误差，是否也能提高网络的预测准确性呢？**
 >
-> 回顾 [[00_Inbox/强化学习/REINFORCE算法#REINFORCE with Baseline 算法|REINFORCE with Baseline]] 中价值网络的训练过程。即使价值网络已经能够准确地预测状态价值，由于环境以及后续动作选择的随机性，实际采样得到的回报 $G_{t}$ 与预测值 $V_{\omega}(s_{t})$ 之间仍然可能存在误差。
+> 回顾 [[00_Inbox/强化学习/REINFORCE算法#利用蒙特卡洛方法估计状态价值函数|REINFORCE with Baseline]] 中价值网络的训练过程。即使价值网络已经能够准确地预测状态价值，由于环境以及后续动作选择的随机性，实际采样得到的回报 $G_{t}$ 与预测值 $V_{\omega}(s_{t})$ 之间仍然可能存在误差。
 >
 > 这种误差来自回报自身的随机性，价值网络无法通过调整自身的参数来消除它。然而，在引入自举之后，学习目标 $y_{t}=r_{t}+\gamma V_{\omega}(s_{t+1})$ 也依赖于价值网络自身的参数。这意味着，价值网络可以通过调整下一状态的价值估计，减小学习目标本身的随机波动。
 >
@@ -237,7 +239,7 @@ $$
 > > $$
 > > \mathbb{E}_{\pi}[(y_{t}-V_{\omega}(s_{t}))^{2}\mid s_{t}]=(\mathbb{E}_{\pi}[y_{t}\mid s_{t}]-V_{\omega}(s_{t}))^{2}+\operatorname{Var}_{\pi}(y_{t}\mid s_{t})
 > > $$
-> > 此时，第二项 $\operatorname{Var}_{\pi}(r_{t}+\gamma V_{\pi}(s_{t+1})\mid s_{t})$ 同样依赖于参数 $\omega$。
+> > 此时，第二项 $\operatorname{Var}_{\pi}(r_{t}+\gamma V_{\omega}(s_{t+1})\mid s_{t})$ 同样依赖于参数 $\omega$。
 > >
 > > 即使 $V_{\omega}=V^{\pi}$，根据贝尔曼期望方程，第一项已经为零，但第二项对 $\omega$ 的梯度却未必为零。因此，**真实的状态价值函数未必是均方 TD 误差的最优解。**
 >
@@ -275,7 +277,7 @@ $$
 
 ### Actor-Critic 算法流程
 
-在 [[00_Inbox/强化学习/REINFORCE算法#REINFORCE with Baseline 算法|REINFORCE with Baseline]] 中，我们需要首先采样完整的轨迹，再按照时间逆序计算每个时间步对应的回报，最后更新两个网络的参数。
+在 [[00_Inbox/强化学习/REINFORCE算法#REINFORCE with Baseline|REINFORCE with Baseline]] 中，我们需要首先采样完整的轨迹，再按照时间逆序计算每个时间步对应的回报，最后更新两个网络的参数。
 
 而在单步 Actor-Critic 算法中，每次与环境交互之后，我们就可以利用即时奖励和下一状态的价值估计构造 TD Target，进而计算 TD 误差，并根据式 $\ref{eq:4}$ 分别更新策略网络与价值网络。
 
@@ -324,13 +326,13 @@ $$
 > [!note] Actor-Critic 是否必须在每一步交互之后更新参数？
 > 引入自举之后，我们已经可以在每一步交互之后获得训练两个网络所需要的信号，但是这并不意味着必须立即更新网络参数。
 >
-> 在实际的深度强化学习中，为了提高计算效率以及降低单次采样带来的梯度波动，我们通常会收集多个时间步的交互数据，或者通过多个并行环境，再利用这些数据构造批量损失函数，统一更新网络参数。
+> 在实际的深度强化学习中，为了提高计算效率以及降低单次采样带来的梯度波动，我们通常会收集多个时间步的交互数据，或者通过多个并行环境采样，再利用这些数据构造批量损失函数，统一更新网络参数。
 >
 > 即使采样得到的轨迹尚未结束，我们仍然可以利用采样片段末尾状态的价值估计来构造学习目标。这也是自举带来的一个重要优势。
 
 ## 算法分析
 
-在本章的开始，我们指出了 [[00_Inbox/强化学习/REINFORCE算法|REINFORCE算法]] 存在的两个问题：
+在本章的开始，我们指出了 [[00_Inbox/强化学习/REINFORCE算法#算法分析|REINFORCE 算法]] 存在的两个问题：
 - 一方面，智能体需要等待整条轨迹采样结束才能更新策略。
 - 另一方面，实际采样得到的回报容易受到后续交互过程中随机性的影响，导致梯度估计具有较大的方差。
 
@@ -352,13 +354,13 @@ $$
 $$
 记一次与环境的交互为 $X_{t}=(s_{t},a_{t},r_{t},s_{t+1})$。给定 $X_{t}$ 后，时序差分估计 $\hat{A}_{t}^{\text{TD}}$ 已经确定，唯一尚未确定的部分就是剩余回报 $G_{t+1}$。
 
-根据马尔科夫性质以及状态价值函数的定义，有
+根据 [[00_Inbox/强化学习/马尔科夫决策过程#马尔科夫性质|马尔科夫性质]] 以及状态价值函数的定义，有
 $$
 \mathbb{E}_{\pi}[G_{t+1}\mid X_{t}]=\mathbb{E}_{\pi}[G_{t+1}\mid s_{t+1}]=V^{\pi}(s_{t+1})
 $$
 因此，对上述分解式 $\ref{eq:5}$ 两边同时取条件期望，可以得到
 $$
-\mathbb{E}_{\pi}[\hat{A}_{t}^{\text{MC}}\mid X_{t}]=\hat{A}^{\text{TD}}_{t}
+\mathbb{E}_{\pi}[\hat{A}_{t}^{\text{MC}}\mid X_{t}]=\hat{A}_{t}^{\text{TD}}
 $$
 这意味着，时序差分估计恰好是给定一步环境交互后，蒙特卡洛估计的条件期望。
 
@@ -368,7 +370,7 @@ $$
 > 给定当前状态 $s_{t}$ 和动作 $a_{t}$，回报 $G_{t}$ 的随机性主要来自两个部分：
 > - 执行当前动作时，环境产生的即时奖励 $r_{t}$ 和下一状态 $s_{t+1}$ 的随机性。
 > - 到达下一状态之后，智能体后续的动作选择以及环境状态转移所产生的随机性。
-> 
+>
 > 蒙特卡洛估计保留了这两部分的随机性，而时序差分估计仅保留了第一部分。
 
 > [!note] 时序差分估计能够降低多少方差？
@@ -380,14 +382,15 @@ $$
 > $$
 > \begin{align}
 > &\operatorname{Var}_{\pi}(\hat{A}_{t}^{\text{MC}}\mid s_{t},a_{t}) \\
-> =&\operatorname{Var}_{\pi}\left( \mathbb{E}_{\pi}[\hat{A}_{t}^{\text{MC}}\mid X_{t}] \mid s_{t},a_{t}\right) + \mathbb{E}_{\pi}\left[ \operatorname{Var}_{\pi}(\hat{A}_{t}^{\text{MC}}\mid X_{t})\mid s_{t},a_{t} \right] 
+> =&\operatorname{Var}_{\pi}\left( \mathbb{E}_{\pi}[\hat{A}_{t}^{\text{MC}}\mid X_{t}] \mid s_{t},a_{t}\right) \\
+> &\quad + \mathbb{E}_{\pi}\left[ \operatorname{Var}_{\pi}(\hat{A}_{t}^{\text{MC}}\mid X_{t})\mid s_{t},a_{t} \right]
 > \end{align}
 > $$
 > 根据之前的推导，给定 $X_{t}$ 后，有
 > $$
 > \begin{align}
 > \mathbb{E}_{\pi}[\hat{A}_{t}^{\text{MC}}\mid X_{t}]&=\hat{A}_{t}^{\text{TD}} \\
-> \operatorname{Var}_{\pi}(\hat{A}_{t}^{MC}\mid X_{t})&=\operatorname{Var}_{\pi}(r_{t}+\gamma G_{t+1}-V^{\pi}(s_{t})\mid X_{t}) \\
+> \operatorname{Var}_{\pi}(\hat{A}_{t}^{\text{MC}}\mid X_{t})&=\operatorname{Var}_{\pi}(r_{t}+\gamma G_{t+1}-V^{\pi}(s_{t})\mid X_{t}) \\
 > &=\gamma^{2}\operatorname{Var}_{\pi}(G_{t+1}\mid X_{t}) \\
 > &=\gamma^{2}\operatorname{Var}_{\pi}(G_{t+1}\mid s_{t+1})
 > \end{align}
@@ -396,7 +399,8 @@ $$
 > $$
 > \begin{align}
 > &\operatorname{Var}_{\pi}(\hat{A}_{t}^{\text{MC}}\mid s_{t},a_{t}) \\
-> =&\operatorname{Var}_{\pi}(\hat{A}_{t}^{\text{TD}}\mid s_{t},a_{t}) + \gamma^{2} \mathbb{E}_{\pi}\left[ \operatorname{Var}_{\pi p}(G_{t+1}\mid s_{t+1})\mid s_{t},a_{t} \right] 
+> =&\operatorname{Var}_{\pi}(\hat{A}_{t}^{\text{TD}}\mid s_{t},a_{t}) \\
+> &\quad + \gamma^{2} \mathbb{E}_{\pi}\left[ \operatorname{Var}_{\pi}(G_{t+1}\mid s_{t+1})\mid s_{t},a_{t} \right]
 > \end{align}
 > $$
 > 由于方差具有非负性，因此
@@ -414,7 +418,7 @@ $$
 $$
 \begin{align}
 \hat{A}_{t}^{\text{MC}}&=r_{t}+\gamma G_{t+1}-V_{\omega}(s_{t}) \\
-\hat{A}_{t}^{\text{TD}}&=r_{t}+\gamma V_{\omega}(s_{t+1})-V_{\omega}(s_{t_{1}})
+\hat{A}_{t}^{\text{TD}}&=r_{t}+\gamma V_{\omega}(s_{t+1})-V_{\omega}(s_{t})
 \end{align}
 $$
 两者唯一的区别在于对剩余回报的估计方式。以真实的状态价值 $V^{\pi}(s_{t+1})$ 为参考，我们可以分别将这两项分解为
@@ -428,18 +432,22 @@ $$
 - 对于蒙特卡洛估计，尽管单次采样得到的回报可能具有较大的波动，但给定下一状态，其采样误差的期望为零。
 - 对于时序差分估计，我们消除了后续采样带来的随机波动，但价值网络的估计误差却可能具有系统性的偏差。
 
-根据之前的分析，由于下一状态的分布与当前动作有关，这一估计误差可能进一步导致策略梯度产生偏差。
+根据 [[#^acb1a5|之前的分析]]，由于下一状态的分布与当前动作有关，这一估计误差可能进一步导致策略梯度产生偏差。
 
 因此，当价值网络足够准确时，我们通常可以通过引入较小的偏差，换取估计方差的显著降低。这就是强化学习中常见的**偏差与方差的权衡** (Bias-Variance Trade-off)。
 
 > [!summary] 从 REINFORCE 到 Actor-Critic
-> 回顾整个算法的推导过程，我们始终在尝试更加准确的评价当前动作对未来回报的影响。
-> - Reward-to-go：移除当前动作无法影响的历史奖励。
-> - Baseline：移除执行当前动作之前就已经能够预期的收益。
+> 回顾整个算法的推导过程，我们始终在尝试更加准确地评价当前动作对未来回报的影响。
+> - [[00_Inbox/强化学习/REINFORCE算法#Reward-to-go|Reward-to-go]]：移除当前动作无法影响的历史奖励。
+> - [[00_Inbox/强化学习/REINFORCE算法#引入基线|Baseline]]：移除执行当前动作之前就已经能够预期的收益。
 > - Bootstrapping：利用价值网络对未来回报的预测，减少后续交互过程中随机性对当前动作评价的影响。
-> 
+>
 > 前两种方法在保持策略梯度期望不变的情况下改善了估计方式。而自举进一步使我们能够提前评价当前动作，代价是策略梯度估计的准确性开始依赖于价值网络的预测能力。
+
+---
 
 在蒙特卡洛方法中，我们需要采样完整的轨迹来计算回报。而在单步 Actor-Critic 算法中，我们仅采样一步就开始利用价值网络预测剩余回报。
 
-实际上，这两种方法分别代表了liang'zhog
+实际上，这两种方法分别代表了两种极端的选择。那么，我们能否在两者之间取得折中，先与环境交互若干步，再利用价值网络预测剩余回报，从而更加灵活地权衡估计的偏差与方差？
+
+这一问题将我们引向接下来的 [[00_Inbox/强化学习/GAE|广义优势估计]] 算法。
