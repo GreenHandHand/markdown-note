@@ -114,15 +114,30 @@ $$
 $$
 在上一节中，我们利用 TD 误差 $\hat{A}_{t}^{\text{TD}}$ 代替了蒙特卡洛方法得到的优势估计 $\hat{A}^{\text{MC}}_{t}$，使得策略网络可以在每一步交互之后进行更新。
 
-然而，价值网络的训练仍然需要依赖完整的回报 $G_{t}$。**那么，我们能否使用相同的方式来更新价值网络？**
+既然我们已经得到了优势函数 $A^{\pi}(s_{t},a-t)$ 的时序差分估计，那么我们是否可以直接将上述两个更新公式中的蒙特卡洛估计替换为时序差分估计？
 
-### 利用时序差分训练价值网络
+答案是可以，我们替换之后可以得到
+$$
+\begin{align}
+\theta&\leftarrow \theta+\alpha_{\theta}\gamma^{t}\delta_{t}\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \\
+\omega &\leftarrow \omega+\alpha_{\omega}\delta_{t}\nabla_{\omega}V_{\omega}(s_{t})
+\end{align}\tag{3}
+$$
+其中 $\delta_{t}=r_{t}+\gamma V_{\omega}(s_{t+1})-V_{\omega}(s_{t})$。
 
-在 [[00_Inbox/强化学习/REINFORCE算法#REINFORCE with Baseline 算法|REINFORCE with Baseline]] 中，我们将实际采样得到的回报 $G_{t}$ 作为价值网络的学习目标，通过最小化均方误差来训练价值网络：
+此时，两个网络的更新都只需要一次与环境的交互 $(s_{t},a_{t},r_{t},s_{t+1})$ 即可完成。这就是最基本的单步 Actor-Critic 算法。
+
+### 价值网络的学习目标
+
+让我们进一步观察价值网络的更新公式 $\ref{eq:3}$，将其中的 TD 误差展开：
 $$
-\mathcal{L}_{V,t}(\omega)=\dfrac{1}{2}(G_{t}-V_{\omega}(s_{t}))^{2}
+\omega\leftarrow \omega+ \alpha_{\omega}\left( \underbrace{r_{t}+\gamma V_{\omega}(s_{t+1})}_{\text{学习目标}}-V_{\omega}(s_{t}) \right) \nabla_{\omega}V_{\omega}(s_{t})
 $$
-既然我们可以利用下一状态的价值来估计剩余回报，那么同样可以利用这一估计来构造价值网络的学习目标。
+可以发现，价值网络仍然在利用预测误差修正自身对当前价值的估计。与 [[00_Inbox/强化学习/REINFORCE算法#REINFORCE with Baseline 算法|REINFORCE with Baseline]] 相比，其学习目标发生了变化：
+$$
+G_{t}=r_{t}+\gamma G_{t+1}\implies y_{t}=r_{t}+\gamma V_{\omega}(s_{t+1})
+$$
+我们将这一新的学习目标称为**时序差分目标** (TD Target)。
 
 > [!definition|Definition] 时序差分目标
 > 我们定义**时序差分目标** (TD Target) 为
@@ -131,7 +146,7 @@ $$
 > $$
 > 特别的，当 $s_{t+1}$ 为终止状态时，之后不再产生奖励，因此令 $V_{\omega}(s_{t+1})=0$。
 
-将 $G_{t}$ 替换为 TD Target，可以得到
+将价值网络的损失函数中的目标 $G_{t}$ 替换为 TD Target，可以得到
 $$
 \mathcal{L}_{V,t}(\omega)=\dfrac{1}{2}(r_{t}+\gamma V_{\omega}(s_{t+1})-V_{\omega}(s_{t}))^{2}\tag{2}
 $$
@@ -142,3 +157,10 @@ $$
 
 > [!info] 自举
 > 注意到，此时价值网络的学习目标中包含了价值网络自身的预测结果。这种利用已有价值估计来更新其他价值估计的方法称为**自举** (Bootstrapping)。事实上，我们在 [[00_Inbox/强化学习/时序差分算法#Sarsa 算法|Sarsa]]、[[00_Inbox/强化学习/时序差分算法#Q-learning 算法|Q-learning]] 以及 [[00_Inbox/强化学习/DQN算法|DQN算法]] 都采用了这种思想。
+
+> [!note]- 为什么可以利用价值网络自身的预测结果来训练价值网络？
+> 回顾状态价值函数的贝尔曼期望方程：
+> $$
+> V^{\pi}(s_{t})=\mathbb{E}_{\pi}[r_{t}+\gamma V^{\pi}(s_{t+1})\mid s_{t}]
+> $$
+> zhe'yi
