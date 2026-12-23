@@ -338,12 +338,12 @@ $$
 
 ### 时序差分估计对于方差的影响
 
-首先，假设价值网络能够准确地表示当前策略对应的状态价值函数，即 $V_{\omega}=V^{\pi}$。在蒙特卡洛估计中，我们可以将其分解为
+首先，假设价值网络能够准确地表示当前策略对应的状态价值函数，即 $V_{\omega}=V^{\pi}$。回顾 [[00_Inbox/强化学习/REINFORCE算法#REINFORCE with Baseline 算法|REINFORCE with Baseline]] 中对优势函数的蒙特卡洛估计，我们可以将其进一步分解为
 $$
 \begin{align}
 \hat{A}_{t}^{\text{MC}}&=G_{t}-V^{\pi}(s_{t}) \\
 &=r_{t}+\gamma G_{t+1}-V^{\pi}(s_{t}) \\
-&=\underbrace{r_{t}+\gamma V^{\pi}(s_{t+1})-V^{\pi}(s_{t})}_{\footnotesize\text{TD 误差}} + \gamma\underbrace{(G_{t+1})-V^{\pi}(s_{t+1})}_{\footnotesize\text{剩余回报的随机波动}}
+&=\underbrace{r_{t}+\gamma V^{\pi}(s_{t+1})-V^{\pi}(s_{t})}_{\footnotesize\text{TD 误差}} + \gamma\underbrace{(G_{t+1}-V^{\pi}(s_{t+1}))}_{\footnotesize\text{剩余回报的随机波动}}
 \end{align}
 $$
 注意到，第一项恰好就是我们在 Actor-Critic 算法中得到的时序差分估计。因此，有
@@ -355,3 +355,36 @@ $$
 \mathbb{E}_{\pi}[G_{t+1}-V^{\pi}(s_{t+1})\mid s_{t+1}]=0
 $$
 因此，利用时序差分估计替代蒙特卡洛估计，实际上是在保持优势估计期望不变的情况，移除了剩余回报的随机波动。
+
+> [!tip] 直观理解
+> 给定当前状态 $s_{t}$ 和动作 $a_{t}$，回报 $G_{t}$ 的随机性主要来自两个部分：
+> - 执行当前动作时，环境产生的即时奖励 $r_{t}$ 和下一状态 $s_{t+1}$ 的随机性。
+> - 到达下一状态之后，智能体后续的动作选择以及环境状态转移所产生的随机性。
+> 
+> 蒙特卡洛估计保留了这两部分的随机性，而时序差分估计仅保留了第一部分。
+
+> [!note] 时序差分估计能够降低多少方差？
+> 这里要用到全方差公式，形式如下：
+> $$
+> \operatorname{Var}(X)=\operatorname{Var}(\mathbb{E}[X\mid Y]) + \mathbb{E}[\operatorname{Var}(X\mid Y)]
+> $$
+> 在给定当前状态 $s_{t}$ 和动作 $a_{t}$ 的情况下，进一步给定即时奖励 $r_{t}$ 和下一状态 $s_{t+1}$，根据马尔可夫性质，有
+> $$
+> \begin{align}
+> \mathbb{E}_{\pi}[\hat{A}_{t}^{\text{MC}}\mid s_{t},a_{t},r_{t},s_{t+1}] &= r_{t} + \gamma \mathbb{E}_{\pi}[G_{t+1}\mid s_{t+1}]-V^{\pi}(s_{t}) \\
+> &=r_{t} + \gamma V^{\pi}(s_{t+1})-V^{\pi}(s_{t}) \\
+> &=\hat{A}_{t}^{\text{TD}}
+> \end{align}
+> $$
+> 同时，由于此时唯一尚未确定的部分为剩余回报 $G_{t+1}$，有
+> $$
+> \begin{align}
+> &\operatorname{Var}_{\pi}(\hat{A}_{t}^{\text{MC}}\mid s_{t}, a_{t}) \\
+>  =& \operatorname{Var}_{\pi}(\hat{A}_{t}^{\text{TD}}\mid s_{t},a_{t}) + \gamma^{2}\mathbb{E}_{\pi}[\operatorname{Var}_{\pi}(G_{t+1}\mid s_{t+1})\mid s_{t},a_{t}]
+> \end{align}
+> $$
+> 由于方差具有非负性，因此
+> $$
+> \operatorname{Var}_{\pi}(\hat{A}_{t}^{\text{TD}}\mid s_{t},a_{t}) \leqslant \operatorname{Var}_{\pi}(\hat{A}_{t}^{\text{MC}}\mid s_{t},a_{t})
+> $$
+> 此外，由于给定 $s_{t},a_{t}$ 后，动作的对数概率梯度 $\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t})$ 已经确定，因此上述结论同样适用于单个时间步的策略梯度估计。
