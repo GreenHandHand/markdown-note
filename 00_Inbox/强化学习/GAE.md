@@ -38,7 +38,7 @@ $$
 > [!definition|Definition] $n$ 步回报 ($n$-step Return)
 > 从时间步 $t$ 开始，智能体与环境交互 $n$ 步，并利用价值函数估计剩余回报，定义 $n$ 步回报为
 > $$
-> \hat{G}_{t}^{(n)}=\sum_{k=0}^{n-1}\gamma^{k}r_{t+k}+\gamma^{n}V_{\omega}(s_{t+n})
+> \hat{G}_{t}^{(n)}=\sum_{k=0}^{n-1}\gamma^{k}r_{t+k}+\gamma^{n}V_{\omega}(s_{t+n})\tag{1}
 > $$
 > 其中，$1\leqslant n\leqslant T-t$，$T$ 为轨迹的终止时刻，且 $V_{\omega}(s_{T})=0$。
 
@@ -67,3 +67,42 @@ $$
 
 ### 多步优势估计
 
+回顾 [[00_Inbox/强化学习/REINFORCE算法#优势函数|优势函数]] 的定义：
+$$
+A^{\pi}(s_{t},a_{t})=Q^{\pi}(s_{t},a_{t})-V^{\pi}(s_{t})
+$$
+与之前的推导类似，我们可以利用 $n$ 步回报来估计价值函数，并减去当前状态的价值估计，从而得到 $n$ 步优势估计：
+$$
+\begin{align}
+\hat{A}_{t}^{(n)}&=\hat{G}_{t}^{(n)}-V_{\omega}(s_{t}) \\
+&=\sum_{k=0}^{n-1}\gamma^{k}r_{t+k}+\gamma^{n}V_{\omega}(s_{t+n})-V_{\omega}(s_{t})
+\end{align}\tag{2}
+$$
+根据之前在 [[00_Inbox/强化学习/Actor-Critic算法#偏差与方差的权衡|Actor-Critic算法]] 中的分析，自举实际上是利用价值网络的估计误差替代了剩余回报的采样误差。
+
+因此，通过调整采样步数 $n$，我们就可以改变这两种误差对优势估计的影响，从而在偏差与方差之间进行权衡。
+
+> [!note] 采样步数如何影响自举引入的偏差？
+> 假设价值网络的估计误差为
+> $$
+> \varepsilon(s)=V_{\omega}(s)-V^{\pi}(s)
+> $$
+> 将其代入式 $\ref{eq:1}$，替换其中的 $V_{\omega}$ 可以得到
+> $$
+> \hat{G}_{t}^{(n)}=\sum_{k=0}^{n-1}\gamma^{k}r_{t+k}+\gamma^{n}V^{\pi}(s_{t+n})+\gamma^{n}\varepsilon(s_{t+n})
+> $$
+> 根据 [[00_Inbox/强化学习/马尔科夫决策过程#贝尔曼期望方程|贝尔曼期望方程]] 的递归展开，有
+> $$
+> Q^{\pi}(s_{t},a_{t})=\mathbb{E}_{\pi}\left[ \sum_{k=0}^{n-1}\gamma^{k}r_{t+k}+\gamma^{n}V^{\pi}(s_{t+n})\mid s_{t},a_{t} \right] 
+> $$
+> 因此，利用 $n$ 步回报估计动作价值函数所参数的偏差为
+> $$
+> \mathbb{E}_{\pi}[\hat{G}_{t}^{(n)}\mid s_{t},a_{t}]-Q^{\pi}(s_{t},a_{t})=\gamma^{n}\mathbb{E}_{\pi}[\varepsilon(s_{t+n})\mid s_{t},a_{t}]
+> $$
+> 假设价值网络的估计误差存在统一的上界，即对于任意状态 $s$，都有 $\lvert \varepsilon(s) \rvert\leqslant \varepsilon_{\text{max}}$，则
+> $$
+> \lvert \mathbb{E}_{\pi}[\hat{G}_{t}^{(n)}\mid s_{t},a_{t}]-Q^{\pi}(s_{t},a_{t}) \rvert \leqslant \gamma^{n}\varepsilon_{\text{max}}
+> $$
+> 可以发现，当 $\gamma<1$ 时，自举引入的偏差上界随着采样步数的增加呈现指数衰减。
+>
+> *需要注意，这里描述的是偏差的上界。实际的偏差还取决于价值网络在不同状态下的估计误差，因此不一定随着 $n$ 的增加而单调减小。*
