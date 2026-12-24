@@ -1,6 +1,9 @@
 ---
 tags:
   - 强化学习
+publish: true
+date: 2026-05-13
+slug: c07ff7d2d0bb91d6
 ---
 # Dyna-Q 算法
 

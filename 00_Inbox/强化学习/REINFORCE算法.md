@@ -1,6 +1,9 @@
 ---
 tags:
   - 强化学习
+publish: true
+date: 2026-12-23
+slug: 59eac157e8399e76
 ---
 
 # REINFORCE 算法

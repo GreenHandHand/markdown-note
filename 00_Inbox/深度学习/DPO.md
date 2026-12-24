@@ -3,6 +3,10 @@ aliases:
   - 偏好学习
 tags:
   - 深度学习
+publish: true
+date: 2026-10-25
+slug: c2a2f6215710b6f9
+category: 强化学习
 ---
 
 # DPO

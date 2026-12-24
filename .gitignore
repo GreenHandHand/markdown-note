@@ -1,6 +1,14 @@
 .*
 !.gitignore
 !.gitattributes
+!.github/
+!.github/**
+!.blog/
+!.blog/**
+.blog/node_modules/
+.blog/dist/
+.blog/.build-*/
+**/.DS_Store
 !.obsidian/
 !.obsidian.vimrc
 .obsidian/*
