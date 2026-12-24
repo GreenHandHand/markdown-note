@@ -128,7 +128,7 @@ export function formatReleaseReport(diff, meta = {}) {
   lines.push(`失效引用 ${diff.brokenRefs.length} 处`);
   for (const err of diff.brokenRefs) lines.push(`  ! ${err}`);
   if (diff.unselectedLinks.length) {
-    lines.push(`未收录双链 ${diff.unselectedLinks.length} 处（未链接，裸双链已隐藏）`);
+    lines.push(`未收录双链 ${diff.unselectedLinks.length} 组（每篇按目标名去重，均跳转至未发布提示页）`);
     for (const item of diff.unselectedLinks) lines.push("  - " + item);
   }
   return lines.join("\n");
@@ -144,7 +144,9 @@ export async function runCheck({
   const ws = inspectGitWorkspace(repoDir);
   const worktreeReader = createWorktreeGitReader(repoDir);
   const untrackedPublished = findUntrackedPublishedNotes(worktreeReader);
-  const currentReader = useHead ? createCommitGitReader(repoDir, ws.headSha) : worktreeReader;
+  const currentReader = useHead
+    ? (ws.headSha ? createCommitGitReader(repoDir, ws.headSha) : (() => { throw new Error("当前分支尚无任何 Git 提交，请先提交后再操作"); })())
+    : worktreeReader;
   const currentConfig = useHead && currentReader.tracked.has(".blog/site.config.json")
     ? JSON.parse(currentReader.readText(".blog/site.config.json")) : config;
   const current = await analyzeSite({ reader: currentReader, config: currentConfig, patchesDir });
@@ -169,8 +171,15 @@ export async function runCheck({
     }
   }
   const pageErrors = checkPageLinks(current);
+  const formulaErrorUrls = new Set(
+    current.notes.filter((n) => n.diagnostics.formulaWarnings.size > 0).map((n) => n.post.url),
+  );
+  const extraPageErrors = pageErrors.filter((err) => {
+    const m = err.match(/^(\S+) 公式未渲染$/);
+    return !(m && formulaErrorUrls.has(m[1]));
+  });
   const diff = computeReleaseDiff(current, baseline);
-  diff.brokenRefs = [...diff.brokenRefs, ...pageErrors];
+  diff.brokenRefs = [...diff.brokenRefs, ...extraPageErrors];
   if (baselineInfo) {
     const changes = git(repoDir, ["diff", "--name-only", baselineInfo.sha,
       ...(useHead ? [ws.headSha] : []), "--", ".blog", ".github/workflows/blog.yml"]);
@@ -203,8 +212,20 @@ export async function runRelease({
   let remoteBaseline;
   if (!dryRun) {
     const ws = inspectGitWorkspace(repoDir);
-    if (ws.branch !== "master") throw Error("请先切回 master 后再发布");
-    if (!ws.isClean) throw Error("检测到工作区有尚未提交的修改，请先提交后再执行发布");
+    if (ws.branch !== "master") {
+      throw new Error(`当前分支为 ${ws.branch}，请切回唯一写作分支 master 后再发布`);
+    }
+    if (!ws.isClean) {
+      const untrackedPub = findUntrackedPublishedNotes(createWorktreeGitReader(repoDir));
+      const untrackedHint = untrackedPub.length
+        ? `\n  其中尚未加入 Git 跟踪的待发布文章: ${untrackedPub.join(", ")}`
+        : "";
+      const preview = ws.dirtyLines.slice(0, 15).join("\n  ");
+      const more = ws.dirtyLines.length > 15 ? `\n  ... 共 ${ws.dirtyLines.length} 项未提交变更` : "";
+      throw new Error(
+        `检测到工作区有尚未提交的修改，git push 不会包含未提交内容。请先提交后再执行发布：\n  ${preview}${more}${untrackedHint}`,
+      );
+    }
     if (explicitBase) throw Error("--base 仅适用于检查或预演");
     if (git(repoDir, ["remote"]).split("\n").includes("origin")) {
       const ref = git(repoDir, ["ls-remote", "--heads", "origin", "refs/heads/blog"]);
@@ -236,23 +257,20 @@ export async function runRelease({
     for (const f of check.untrackedPublished) console.log(`  ? ${f}`);
     console.log("");
   }
-  if (!check.workspace.isClean) {
+  if (dryRun && !check.workspace.isClean) {
     const preview = check.workspace.dirtyLines.slice(0, 15).join("\n  ");
     const more =
       check.workspace.dirtyLines.length > 15
         ? `\n  ... 共 ${check.workspace.dirtyLines.length} 项未提交变更`
         : "";
-    if (dryRun) {
-      console.log(`提示：当前工作区有尚未提交的修改（正式发布前需先提交到 master）：\n  ${preview}${more}\n`);
-    } else {
-      throw new Error(
-        `检测到工作区有尚未提交的修改，git push 不会包含未提交内容。请先提交后再执行发布：\n  ${preview}${more}`,
-      );
-    }
+    console.log(`提示：当前工作区有尚未提交的修改（正式发布前需先提交到 master）：\n  ${preview}${more}\n`);
   }
   console.log(check.report);
   if (dryRun) return check;
   if (check.pageErrors.length) throw Error("静态页面校验失败，请先解决报告中的页面错误");
+  if (!git(repoDir, ["remote"]).split("\n").includes("origin")) {
+    throw new Error("未配置远端仓库 origin，无法执行推送发布");
+  }
   const hasChanges =
     check.diff.siteChanged ||
     check.diff.added.length > 0 ||
@@ -310,7 +328,7 @@ export async function startPreviewServer({
       res.writeHead(403).end("Forbidden");
       return;
     }
-    if (!fs.existsSync(candidate) || !fs.statSync(candidate).isFile()) {
+    if (!fs.lstatSync(candidate, { throwIfNoEntry: false })?.isFile()) {
       res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Not Found");
       return;
     }

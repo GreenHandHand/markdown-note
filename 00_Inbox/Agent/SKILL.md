@@ -1,6 +1,9 @@
 ---
 tags:
   - Agent
+publish: true
+date: 2026-05-12
+slug: skill
 ---
 
 # Agent Skills 简介

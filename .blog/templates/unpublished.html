@@ -1,0 +1,36 @@
+{{HEAD}}
+  <meta name="robots" content="noindex" />
+  <style>
+    body { display: grid; place-items: center; padding: 1.5rem; }
+    main { width: min(100%, 31rem); padding-bottom: 10vh; }
+    .site-brand { color: var(--ink-meta); }
+    h1 { margin: 1.25rem 0 0.5rem; font: 600 clamp(1.4rem, 5vw, 2rem)/1.5 var(--font-heading); }
+    p { color: var(--ink-body); }
+    nav { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-top: 2rem; color: var(--accent); }
+    nav a:hover { text-decoration: underline; text-underline-offset: 0.25em; }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="site-brand" href="index.html">{{AUTHOR}}</a>
+    <h1>这篇笔记还在整理中</h1>
+    <p>发布后，原文里的链接就能直接打开这篇笔记了。</p>
+    <nav aria-label="继续阅读">
+      <a id="back" hidden>← 返回原文</a>
+      <a href="index.html#archive">浏览全部笔记</a>
+    </nav>
+  </main>
+  <script>
+    if (document.referrer.startsWith(new URL("posts/", location.href).href)) {
+      const back = document.getElementById("back");
+      back.href = document.referrer;
+      back.hidden = false;
+      if (history.length > 1) back.onclick = event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        history.back();
+      };
+    }
+  </script>
+</body>
+</html>

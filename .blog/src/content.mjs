@@ -273,7 +273,7 @@ function readCandidate(raw, key, warnings) {
     // Do not silently withdraw an explicitly published file with invalid metadata.
     const clean = String(raw).replace(/^\uFEFF/, "");
     const fmText = clean.match(/^---[ \t]*\r?\n([\s\S]*?)(?:^---[ \t]*(?:\r?\n|$)|$)/m)?.[1] || "";
-    if (/^publish:[ \t]*(?:true|['"]true['"]|yes)\b/im.test(fmText)) throw error;
+    if (/^publish:[ \t]*(?:true\b|['"]true['"]|yes\b)/im.test(fmText)) throw error;
     warnings.push(key + " 属性无法解析，已排除");
     return { meta: {} };
   }

@@ -1,6 +1,9 @@
 ---
 tags:
   - Rust
+publish: true
+date: 2025-08-09
+slug: d51439c79abbb409
 ---
 
 # 不安全 Rust
@@ -147,7 +150,7 @@ unsafe impl Foo for i32 {
 ```
 
 > [!example]
-> 一个例子是 [[00_Inbox/Rust/无畏并发#`Sync` 与 `Send` Trait|手动实现Sync与Send Trait]]。
+> 一个例子是 [[00_Inbox/Rust/无畏并发#Sync 与 Send Trait|手动实现Sync与Send Trait]]。
 
 ## 访问 `union` 中的字段
 

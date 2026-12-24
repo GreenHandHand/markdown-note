@@ -50,6 +50,12 @@ function renderHome(config) {
       .join(""),
   });
 }
+function renderUnpublished(config) {
+  return fillTemplate(readTemplate("unpublished.html"), {
+    HEAD: renderHead(config, `暂未发布 · ${config.site_title}`, "", "这篇笔记还在整理中。"),
+    AUTHOR: esc(config.author),
+  });
+}
 function writeShell(outDir, posts, config) {
   const assetsDir = path.join(outDir, "assets");
   fs.mkdirSync(assetsDir, { recursive: true });
@@ -71,6 +77,7 @@ function writeShell(outDir, posts, config) {
   );
   const indexHtml = renderHome(config);
   fs.writeFileSync(path.join(outDir, "index.html"), indexHtml);
+  fs.writeFileSync(path.join(outDir, "unpublished.html"), renderUnpublished(config));
   const base = config.site_url.replace(/\/+$/, "") + "/";
   const items = posts.slice(0, 30).map((p) => {
     const url = esc(base + p.url);
@@ -93,6 +100,8 @@ function writeShell(outDir, posts, config) {
   );
   fs.writeFileSync(path.join(outDir, ".nojekyll"), "");
 }
+const hasMermaid = (note) => /<code class="language-mermaid">/i.test(note.html);
+
 function renderArticleHtml(note, prev, next, notes, config) {
   const p = note.post;
   const catLink = renderLink(
@@ -117,6 +126,9 @@ function renderArticleHtml(note, prev, next, notes, config) {
   }
   return fillTemplate(readTemplate("reader.html"), {
     HEAD: renderHead(config, `${p.title} · ${config.author}`, "../", p.summary),
+    DIAGRAMS: hasMermaid(note)
+      ? '<script defer src="../assets/mermaid.min.js"></script>'
+      : "",
     AUTHOR: esc(config.author),
     TITLE: esc(p.title),
     CATEGORY: catLink,
@@ -136,7 +148,10 @@ function renderArticleHtml(note, prev, next, notes, config) {
 }
 // The read-only check runs the same templates as the on-disk build.
 export function checkPageLinks({ config, posts, notes }) {
-  const pages = new Map([["index.html", renderHome(config)]]);
+  const pages = new Map([
+    ["index.html", renderHome(config)],
+    ["unpublished.html", renderUnpublished(config)],
+  ]);
   notes.forEach((note, i) => pages.set(note.post.url,
     renderArticleHtml(note, posts[i - 1], posts[i + 1], notes, config)));
   // Assets are verified against the staging directory after copying.
@@ -193,6 +208,11 @@ export async function buildSite({
   const stagingDir = fs.mkdtempSync(path.join(parentDir, ".build-"));
   try {
     writeShell(stagingDir, analysis.posts, config);
+    if (analysis.notes.some(hasMermaid)) {
+      const mermaid = path.join(blogRoot, "node_modules/mermaid");
+      fs.copyFileSync(path.join(mermaid, "dist/mermaid.min.js"), path.join(stagingDir, "assets/mermaid.min.js"));
+      fs.copyFileSync(path.join(mermaid, "LICENSE"), path.join(stagingDir, "assets/mermaid-license.txt"));
+    }
     analysis.assetResolver.emitAssets(stagingDir);
     const katexDist = path.join(blogRoot, "node_modules/katex/dist");
     fs.copyFileSync(

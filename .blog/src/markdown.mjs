@@ -4,31 +4,64 @@ import MarkdownIt from "markdown-it";
 import { esc } from "../web/matching.js";
 import { mathPlugin } from "./plugins/math.mjs";
 import { calloutsPlugin, applyCalloutsToTokens } from "./plugins/callouts.mjs";
-import { wikilinksPlugin, indexAnchorsAndBlocks, basenameNoExt } from "./plugins/wikilinks.mjs";
+import {
+  wikilinksPlugin,
+  unpublishedHref,
+  indexAnchorsAndBlocks,
+  basenameNoExt,
+  splitWikiParts,
+} from "./plugins/wikilinks.mjs";
+
 const normalizeKey = (s) => s.normalize("NFC").toLowerCase().replace(/\.md$/i, "");
-export function plain(s) {
+
+export function plain(s, resolveWikiLabel = null) {
   return String(s ?? "")
     .replace(/!\[\[.*?\]\]/g, "")
-    .replace(/\[\[([^\]]+)\]\]/g, (_, v) => v.includes("|") ? v.split("|").at(-1) : "相关笔记")
+    .replace(/\[\[([^\]]+)\]\]/g, (_, v) => {
+      const [target, ...opts] = splitWikiParts(v);
+      const alias = opts.find((opt) => !/^(?:inline|center|inilne|\d+(?:x\d+)?)$/.test(opt.trim()));
+      if (alias?.trim()) return alias.trim();
+      const clean = target.trim();
+      if (clean.startsWith("#")) return clean.slice(1);
+      return resolveWikiLabel ? resolveWikiLabel(clean) : "相关笔记";
+    })
     .replace(/!?\[([^\]]*)\]\([^)]+\)/g, "$1")
     .replace(/\$([^$\n]+)\$/g, "$1")
     .replace(/[*_~\x60]/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }
+
 function inlineTokensToPlain(children = [], note) {
   const parts = [];
+  let asideDepth = 0;
   for (const child of children) {
-    if (child.type === "image" || child.type === "footnote_ref" || child.type === "aside_note") {
+    if (child.type === "aside_note_open") {
+      asideDepth++;
+      continue;
+    }
+    if (child.type === "aside_note_close") {
+      asideDepth = Math.max(0, asideDepth - 1);
+      continue;
+    }
+    if (
+      asideDepth > 0 ||
+      child.type === "image" ||
+      child.type === "footnote_ref" ||
+      child.type === "aside_note"
+    ) {
       continue;
     }
     if (child.type === "wiki") {
       if (child.markup === "!") continue;
-      const [target, ...opts] = child.content.split("|");
+      const [target, ...opts] = splitWikiParts(child.content);
+      const cleanTarget = target.trim();
       const alias = opts.find((s) => !/^(?:inline|center|inilne|\d+(?:x\d+)?)$/.test(s.trim()));
-      if (!alias && !target.startsWith("#") && !note.resolveLink(target)) {
-        parts.push(note.publicLabels[target] || "相关笔记（未公开）");
-      } else parts.push(alias?.trim() || basenameNoExt(target.split("#")[0]) || target.replace(/^#/, ""));
+      if (!alias && !cleanTarget.startsWith("#") && !note.findTargetNote(cleanTarget)) {
+        parts.push(Object.hasOwn(note.publicLabels, cleanTarget) ? note.publicLabels[cleanTarget] : "相关笔记");
+      } else {
+        parts.push(alias?.trim() || basenameNoExt(cleanTarget.split("#")[0]) || cleanTarget.replace(/^#/, ""));
+      }
       continue;
     }
     if (child.type === "math_inline") {
@@ -45,6 +78,7 @@ function inlineTokensToPlain(children = [], note) {
   }
   return parts.join("").replace(/\s+/g, " ").trim();
 }
+
 /**
  * Extract summary strictly from parsed paragraph inline tokens — NEVER from
  * fenced code blocks, indented code blocks, display math blocks, footnotes, or tables.
@@ -98,15 +132,34 @@ function extractSummaryFromTokens(tokens, note) {
   const result = parts.join(" ");
   return result.length < 14 ? "" : result.slice(0, 190);
 }
+
 export function createMarkdownEngine() {
   const md = new MarkdownIt({ html: false, linkify: false });
   mathPlugin(md);
   calloutsPlugin(md);
-  wikilinksPlugin(md, { plain });
+  wikilinksPlugin(md);
   return md;
 }
+
+function findPublishedTarget(note, notes, rawName) {
+  const name = rawName.trim();
+  if (!name) return note;
+  const relative = path.posix.join(path.posix.dirname(note.key), name);
+  const direct = notes.find((n) =>
+    [normalizeKey(name), normalizeKey(relative)].includes(normalizeKey(n.key)),
+  );
+  if (direct) return direct;
+  if (name.includes("/")) return null;
+  const bySlugOrTitle = notes.filter((n) =>
+    [basenameNoExt(n.key), n.post.title, n.slug].some(
+      (candidate) => normalizeKey(candidate) === normalizeKey(basenameNoExt(name)),
+    ),
+  );
+  return bySlugOrTitle.length === 1 ? bySlugOrTitle[0] : null;
+}
+
 function createLinkResolver(note, notes) {
-  return (raw) => {
+  return (raw, isMarkdownLink = false) => {
     let value;
     try {
       value = decodeURIComponent(raw);
@@ -117,22 +170,12 @@ function createLinkResolver(note, notes) {
     const [rawName, ...sections] = value.split("#");
     const name = rawName.trim();
     const anchor = sections.at(-1)?.trim();
-    const relative = name ? path.posix.join(path.posix.dirname(note.key), name) : "";
-    let target = note;
-    if (name) {
-      const direct = notes.find((n) =>
-        [normalizeKey(name), normalizeKey(relative)].includes(normalizeKey(n.key)),
-      );
-      const bySlugOrTitle = notes.filter((n) =>
-        [basenameNoExt(n.key), n.post.title, n.slug].some(
-          (candidate) => normalizeKey(candidate) === normalizeKey(basenameNoExt(name)),
-        ),
-      );
-      target = direct || (bySlugOrTitle.length === 1 && !name.includes("/") ? bySlugOrTitle[0] : null);
-    }
+    const target = findPublishedTarget(note, notes, name);
     if (!target) {
+      // Unknown file downloads are not unpublished articles.
+      if (isMarkdownLink && path.posix.extname(name) && !/\.md$/i.test(name)) return null;
       note.diagnostics.unselectedLinks.add(`未收录双链 · ${basenameNoExt(name)}`);
-      return null;
+      return unpublishedHref;
     }
     if (note !== target) note.outbound.add(target.post);
     const compact = (text) => text.replace(/[\s_]+/g, "").toLowerCase();
@@ -148,13 +191,39 @@ function createLinkResolver(note, notes) {
     return baseHref + (resolvedId ? `#${encodeURIComponent(resolvedId)}` : "");
   };
 }
+
 export function renderNotes(publishedRecords, config, assetResolver) {
   const md = createMarkdownEngine();
+  const publicLabels = config.public_labels || {};
+
+  // Preliminary published name lookup so H1/heading bare wikilinks resolve public titles cleanly
+  const prelimKeys = new Set(publishedRecords.map((r) => normalizeKey(r.key)));
+  const prelimBasenames = new Map();
+  for (const r of publishedRecords) {
+    const base = normalizeKey(basenameNoExt(r.key));
+    prelimBasenames.set(base, (prelimBasenames.get(base) || 0) + 1);
+  }
+  const prelimResolveLabel = (fromKey) => (cleanTarget) => {
+    const name = cleanTarget.split("#")[0].trim();
+    const rel = path.posix.join(path.posix.dirname(fromKey), name);
+    if (
+      prelimKeys.has(normalizeKey(name)) ||
+      prelimKeys.has(normalizeKey(rel)) ||
+      (!name.includes("/") && prelimBasenames.get(normalizeKey(basenameNoExt(name))) === 1)
+    ) {
+      return basenameNoExt(name);
+    }
+    return Object.hasOwn(publicLabels, cleanTarget) ? publicLabels[cleanTarget] : "相关笔记";
+  };
+
   const notes = publishedRecords.map((record) => {
     const fm = record.meta;
     let body = record.rawBody;
+    const resolveHeadingWiki = prelimResolveLabel(record.key);
     const heading = body.match(/^\s*#\s+([^\n]+)/);
-    const headingText = heading?.[1].includes("[[") ? plain(heading[1]) : heading?.[1].trim();
+    const headingText = heading?.[1].includes("[[")
+      ? plain(heading[1], resolveHeadingWiki)
+      : heading?.[1].trim();
     const title = String(fm.title || headingText || basenameNoExt(record.key)).trim();
     if (heading && headingText === title) {
       body = body.slice(heading[0].length);
@@ -175,7 +244,7 @@ export function renderNotes(publishedRecords, config, assetResolver) {
       slug: record.slug,
       body,
       meta: fm,
-      publicLabels: config.public_labels || {},
+      publicLabels,
       post: {
         slug: record.slug,
         title,
@@ -207,12 +276,22 @@ export function renderNotes(publishedRecords, config, assetResolver) {
       term: String(fm.comment_title || title),
     };
   });
+
+  const renderHeadingPlain = (rawText, note) =>
+    plain(rawText, (cleanTarget) => {
+      const target = findPublishedTarget(note, notes, cleanTarget.split("#")[0]);
+      if (target) return basenameNoExt(cleanTarget.split("#")[0]) || target.post.title;
+      return Object.hasOwn(note.publicLabels, cleanTarget) ? note.publicLabels[cleanTarget] : "相关笔记";
+    });
+
   // Pass 1: Tokenize, convert callouts and index headings/block IDs.
   for (const note of notes) {
+    note.findTargetNote = (rawTarget) => findPublishedTarget(note, notes, rawTarget.split("#")[0]);
     note.tokens = md.parse(note.body, note);
     applyCalloutsToTokens(note.tokens, md, note);
-    indexAnchorsAndBlocks(note.tokens, note, plain);
+    indexAnchorsAndBlocks(note.tokens, note, renderHeadingPlain);
   }
+
   // Pass 2: Resolve links strictly within published notes, resolve git-tracked assets, render HTML
   for (const note of notes) {
     note.resolveLink = createLinkResolver(note, notes);
@@ -248,9 +327,13 @@ export function renderNotes(publishedRecords, config, assetResolver) {
         } else if (child.type === "link_open") {
           const href = child.attrGet("href") || "";
           if (/^(?:https?:|mailto:)/i.test(href)) continue;
-          const resolved = note.resolveLink(href);
+          const resolved = note.resolveLink(href, true);
           if (resolved) {
             child.attrSet("href", resolved);
+            if (resolved === unpublishedHref) {
+              child.attrSet("class", "unpublished");
+              child.attrSet("title", "暂未发布");
+            }
           } else {
             hideNextClose = true;
             child.hidden = true;
@@ -262,12 +345,15 @@ export function renderNotes(publishedRecords, config, assetResolver) {
       }
     }
     note.html = md.renderer.render(note.tokens, md.options, note);
-    for (const ref of note.html.matchAll(/href="#eq-([^"]+)"/g)) {
-      const eqId = decodeURIComponent(ref[1]);
-      if (!note.html.includes(`id="eq-${esc(eqId)}"`)) {
+    note.html = note.html.replace(
+      /<a class="eq-ref" href="#eq-([^"]+)">\(([^<]*)\)<\/a>/g,
+      (full, encodedId, labelHtml) => {
+        const eqId = decodeURIComponent(encodedId);
+        if (note.html.includes(`id="eq-${esc(eqId)}"`)) return full;
         note.diagnostics.brokenRefs.add(`缺失公式编号 · eq-${eqId}`);
-      }
-    }
+        return `<span class="eq-ref-missing">(${labelHtml})</span>`;
+      },
+    );
     const assetSig = [...note.referencedAssets.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([k, h]) => `${k}:${h}`)

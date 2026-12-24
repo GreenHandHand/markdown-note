@@ -44,7 +44,8 @@ test("strict publish === true pre-filter excludes drafts and omitted publish fro
     assert.ok(rss.includes("https://greenhandhand.github.io/markdown-note/posts/published-post.html"));
     assert.ok(!rss.includes("hidden-false"));
     const articleHtml = fs.readFileSync(path.join(outDir, "posts/published-post.html"), "utf8");
-    // Unselected wikilinks degrade to plain text without dead <a> tags or leaking into related section
+    // Pending articles share a landing page and never appear in related posts.
+    assert.equal(articleHtml.match(/href="\.\.\/unpublished\.html"/g)?.length, 2);
     assert.ok(articleHtml.includes("待整理章节"));
     assert.ok(articleHtml.includes("隐藏笔记"));
     assert.ok(!articleHtml.includes("关联笔记"));

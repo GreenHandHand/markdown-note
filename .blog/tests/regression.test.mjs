@@ -183,3 +183,127 @@ test("reader keeps a separate TOC, passes Giscus settings and isolates footnotes
   assert.doesNotMatch(css, /\.focus\s+aside/);
   assert.match(css, /\.focus \.reader-toc/);
 });
+
+test("inline footnotes support nested wikilinks and math while hiding private bare links", async t => {
+  const outDir = temporary(t);
+  const reader = createMemoryReader({
+    "secret.md": "---\npublish: false\n---\n私密草稿",
+    "target.md": "---\npublish: true\ndate: 2026-12-20\nslug: target\n---\n# 目标文章\n\n## 核心定理\n\n充分展开的目标正文说明。",
+    "demo.md": article("正文结论^[参见 [[target#核心定理|核心定理证明]]、[[secret]] 与公式 $a_1 + b_1$]。"),
+  });
+  const res = await buildSite({ reader, outDir });
+  const html = fs.readFileSync(path.join(outDir, "posts/post.html"), "utf8");
+  assert.match(html, /<span class="aside-note">（参见 <a href="target\.html#%E6%A0%B8%E5%BF%83%E5%AE%9A%E7%90%86">核心定理证明<\/a>、<a href="\.\.\/unpublished\.html" class="unpublished" title="暂未发布">相关笔记<\/a> 与公式 <span class="katex">/);
+  assert.doesNotMatch(html, /secret|\[\[/);
+  assert.doesNotMatch(res.posts.find(p => p.slug === "post").summary, /核心定理证明|secret/);
+});
+
+test("GFM tables preserve pipes inside inline math and wikilinks including escaped pipes", async t => {
+  const outDir = temporary(t);
+  const reader = createMemoryReader({
+    "b.md": "---\npublish: true\ndate: 2026-12-20\nslug: b\n---\n# 文章B\n\n用于测试表格内双链跳转的正文内容。",
+    "a.md": article("| 名称 | 说明 |\n| --- | --- |\n| 条件概率 | 分布 $p(a|b)$ 详见 [[b|文章B]] 与 [[b\\|转义别名]] |\n"),
+  });
+  await buildSite({ reader, outDir });
+  const html = fs.readFileSync(path.join(outDir, "posts/post.html"), "utf8");
+  assert.match(html, /<td>条件概率<\/td>/);
+  assert.match(html, /<a href="b\.html">文章B<\/a>/);
+  assert.match(html, /<a href="b\.html">转义别名<\/a>/);
+  assert.ok(html.includes('class="katex"'));
+});
+
+test("missing eqref degrades without crashing build or double-counting, and .DS_Store never bricks dist", async t => {
+  const outDir = path.join(temporary(t), "site");
+  const reader = data("参见未定义公式 $\\ref{eq:99}$。\n\n[^dup]: 第一处\n\n[^dup]: 第二处");
+  const built = await buildSite({ outDir, reader });
+  assert.ok(built.brokenRefs.some(msg => msg.includes("缺失公式编号 · eq-99")));
+  assert.ok(built.brokenRefs.some(msg => msg.includes("重复脚注定义 · dup")));
+
+  // Simulate macOS Finder dropping .DS_Store into dist/
+  fs.writeFileSync(path.join(outDir, ".DS_Store"), "finder-metadata");
+  await buildSite({ outDir, reader });
+});
+
+test("multiline list block IDs inside callouts, public heading wikilinks, and BOM publish typos behave safely", async () => {
+  const reader = createMemoryReader({
+    "矩阵.md": "---\npublish: true\ndate: 2026-12-20\nslug: matrix\n---\n# 矩阵\n\n矩阵基础正文描述信息。",
+    "demo.md": article([
+      "## [[矩阵]] 的性质",
+      "",
+      "> [!note] 汇总",
+      "> - 第一条",
+      ">   续行说明 ^item1",
+      "> - 第二条 ^item2",
+      "",
+      "跳转 [[#^item1|条目一]] 与 [[#矩阵 的性质]]。",
+    ].join("\n")),
+  });
+  const res = await analyzeSite({ reader });
+  const demo = res.notes.find(n => n.slug === "post");
+  assert.deepEqual([...demo.diagnostics.brokenRefs], []);
+  assert.match(demo.html, /<h2 id="矩阵-的性质"><a href="matrix\.html">矩阵<\/a> 的性质<\/h2>/);
+  assert.match(demo.html, /<li id="\^item1">/);
+  assert.match(demo.html, /<li id="\^item2">/);
+
+  // UTF-8 BOM + publish: true with broken YAML or string "true" must throw, never silently unpublish
+  await assert.rejects(
+    analyzeSite({ reader: createMemoryReader({ "bom.md": "\uFEFF---\npublish: true\nbad: [\n---\n正文" }) }),
+    /YAML|bad|can not|unexpected/i,
+  );
+  await assert.rejects(
+    analyzeSite({ reader: createMemoryReader({ "str.md": "---\npublish: 'true'\ndate: 2026-12-20\nslug: s\n---\n正文" }) }),
+    /publish 属性需要布尔值/,
+  );
+});
+
+test("Mermaid is local, loaded only on diagram pages and preserves the source fallback", async t => {
+  const outDir = temporary(t);
+  const reader = createMemoryReader({
+    "notes/diagram.md": article([
+      "# Diagram", "", "> [!note]- chart", "> ```mermaid",
+      "> flowchart LR", "> A --> B", "> ```",
+    ].join("\n")),
+    "notes/plain.md": article("# Other\n\n```js\nconst mermaid = true;\n```").replace("slug: post", "slug: other"),
+  });
+  await buildSite({ reader, outDir });
+  const read = name => fs.readFileSync(path.join(outDir, name), "utf8");
+  const diagram = read("posts/post.html");
+  assert.match(diagram, /<script defer src="\.\.\/assets\/mermaid\.min\.js"><\/script>/);
+  assert.match(diagram, /<code class="language-mermaid">flowchart LR\nA --&gt; B/);
+  assert.ok(fs.statSync(path.join(outDir, "assets/mermaid.min.js")).size > 0);
+  assert.match(read("assets/mermaid-license.txt"), /MIT/);
+  for (const page of ["index.html", "posts/other.html"]) {
+    assert.doesNotMatch(read(page), /mermaid\.min\.js/);
+  }
+});
+
+test("unpublished links keep safe labels and resolve to the actual article once published", async t => {
+  const outDir = temporary(t);
+  const source = article([
+    "[[private/draft#Details|介绍]]，[[private/draft]] 和 [后续](private/draft.md#Details)。",
+    "", "## Local", "", "[[#Local]]",
+  ].join("\n"));
+  const build = published => buildSite({
+    reader: createMemoryReader({
+      "demo.md": source,
+      "private/draft.md": `---\npublish: ${published}\ndate: 2026-12-16\nslug: next\n---\n# 下一篇\n\n## Details\n\n未发布正文`,
+    }),
+    outDir,
+  });
+  const read = file => fs.readFileSync(path.join(outDir, file), "utf8");
+  const first = await build(false);
+  assert.equal(first.posts.length, 1);
+  const pending = read("posts/post.html");
+  assert.equal(pending.match(/href="\.\.\/unpublished\.html"/g)?.length, 3);
+  assert.match(pending, /href="#Local"/);
+  assert.match(pending, /暂未发布">介绍<\/a>/);
+  assert.match(pending, /暂未发布">后续<\/a>/);
+  assert.doesNotMatch(pending + read("unpublished.html") + read("rss.xml") + read("assets/posts.js"),
+    /private\/draft|未发布正文|Details|next\.html/);
+  assert.match(read("unpublished.html"), /content="noindex"/);
+  const second = await build(true);
+  assert.equal(second.posts.length, 2);
+  const live = read("posts/post.html");
+  assert.doesNotMatch(live, /unpublished\.html/);
+  assert.equal(live.match(/href="next\.html#Details"/g)?.length, 2);
+});

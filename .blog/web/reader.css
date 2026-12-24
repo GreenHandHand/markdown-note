@@ -97,6 +97,11 @@ article a {
   color: var(--accent);
   text-underline-offset: 4px;
 }
+article a.unpublished {
+  text-decoration: underline dashed;
+  text-decoration-color: var(--ink-faint);
+  text-underline-offset: 0.22em;
+}
 article a:hover { text-decoration: underline; }
 .prose :is(h1, h2, h3, h4) {
   margin: 1.8em 0 0.65em;
@@ -255,6 +260,28 @@ article a:hover { text-decoration: underline; }
   border-radius: 6px;
 }
 .prose pre code { padding: 0; }
+.diagram-measure {
+  position: fixed;
+  width: 760px;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.prose .diagram {
+  margin: 1.25em 0;
+  overflow-x: auto;
+  line-height: 1.5;
+  overflow-wrap: normal;
+}
+.prose .diagram > svg {
+  display: block;
+  margin: auto;
+  width: 100%;
+  height: auto;
+}
+.prose .diagram .edgeLabel { background-color: var(--bg) !important; }
+.prose .diagram p { margin: 0; }
 .copy {
   border: 1px solid var(--hairline);
   color: var(--ink-meta);

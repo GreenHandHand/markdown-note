@@ -43,7 +43,8 @@ export function validatePages(pages, exists) {
 export function validateOutput(dir) {
   const pages = new Map();
   for (const file of fs.readdirSync(dir, { recursive: true })) {
-    if (file.endsWith(".html")) pages.set(file, fs.readFileSync(path.join(dir, file), "utf8"));
+    const posixFile = file.replaceAll("\\", "/");
+    if (posixFile.endsWith(".html")) pages.set(posixFile, fs.readFileSync(path.join(dir, file), "utf8"));
   }
   const errors = validatePages(pages, file => {
     const full = path.resolve(dir, file);

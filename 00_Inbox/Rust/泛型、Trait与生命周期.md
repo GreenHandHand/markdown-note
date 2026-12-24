@@ -1,6 +1,9 @@
 ---
 tags:
   - Rust
+publish: true
+date: 2025-06-26
+slug: 02c081e2e7d622ce
 ---
 
 # 泛型、Trait 与生命周期

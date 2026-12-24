@@ -1,6 +1,9 @@
 ---
 tags:
   - Rust
+publish: true
+date: 2025-07-07
+slug: cargo
 ---
 
 # Cargo

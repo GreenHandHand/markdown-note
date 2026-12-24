@@ -1,6 +1,9 @@
 ---
 tags:
   - 深度学习
+publish: true
+date: 2026-05-20
+slug: normalization
 ---
 
 # Normalization

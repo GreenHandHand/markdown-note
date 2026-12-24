@@ -61,6 +61,7 @@ const commentTheme = () => comments?.dataset[page.dataset.theme === "dark" ? "th
 el("theme").onclick = () => {
   page.dataset.theme = page.dataset.theme === "dark" ? "light" : "dark";
   localStorage.setItem("theme", page.dataset.theme);
+  renderDiagrams();
   document
     .querySelector(".giscus-frame")
     ?.contentWindow.postMessage(
@@ -133,6 +134,55 @@ for (const code of document.querySelectorAll(".prose pre code")) {
   button.onclick = () => copy(code.textContent, button);
   code.before(button);
 }
+// Keep the original code (and its copy button) available if a diagram fails.
+const diagrams = [...document.querySelectorAll('.prose pre > code[class~="language-mermaid" i]')]
+  .map(code => ({
+    pre: code.parentElement,
+    source: code.textContent,
+    figure: document.createElement("div"),
+  }));
+let generation = 0;
+async function renderDiagrams() {
+  if (!diagrams.length || !window.mermaid) return;
+  const run = ++generation;
+  const dark = page.dataset.theme === "dark";
+  mermaid.initialize({
+    startOnLoad: false,
+    securityLevel: "strict",
+    suppressErrorRendering: true,
+    theme: dark ? "dark" : "neutral",
+    fontFamily: 'system-ui, "PingFang SC", sans-serif',
+    gantt: { leftPadding: 152 },
+  });
+  for (const [index, { pre, source, figure }] of diagrams.entries()) {
+    // Measure outside the article so closed callouts cannot collapse the SVG.
+    const scratch = document.createElement("div");
+    scratch.className = "diagram-measure";
+    document.body.append(scratch);
+    try {
+      const { svg } = await mermaid.render(`blog-diagram-${run}-${index}`, source, scratch);
+      if (run !== generation) return;
+      figure.className = "diagram";
+      figure.innerHTML = svg;
+      // Keep labels readable on narrow screens and scroll only the diagram.
+      const drawing = figure.querySelector("svg");
+      const width = drawing.viewBox.baseVal.width;
+      if (width) drawing.style.minWidth = `${width * 0.82}px`;
+      pre.before(figure);
+      pre.hidden = true;
+    } catch (error) {
+      if (run !== generation) return;
+      figure.remove();
+      pre.hidden = false;
+      console.warn("Mermaid 图表渲染失败，保留源代码", error);
+    } finally {
+      scratch.remove();
+    }
+  }
+  resetTracking();
+}
+renderDiagrams();
+
 for (const math of document.querySelectorAll(".katex-display")) {
   math.title = "点击复制 LaTeX";
   math.onclick = () => {
