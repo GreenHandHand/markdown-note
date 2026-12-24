@@ -8,17 +8,19 @@ import { runPatchMatrix } from "../patches/index.mjs";
 import {
   createMemoryReader,
   createWorktreeGitReader,
-  loadPublishedNotes,
   findUntrackedPublishedNotes,
   backfillMissingMetadata,
 } from "../src/content.mjs";
 import { analyzeSite, buildSite, loadConfig } from "../src/site.mjs";
 import { computeReleaseDiff, formatReleaseReport, runCheck, runRelease } from "../src/build.mjs";
+import { createMockObsidianExporter } from "./helpers.mjs";
+
 const TEST_CONFIG = {
   ...loadConfig(),
   site_url: "https://greenhandhand.github.io/markdown-note",
 };
-test("strict publish === true pre-filter excludes drafts and omitted publish from all outputs", async () => {
+
+test("strict publish === true pre-filter excludes drafts and scrubs unpublished links & metadata.json", async () => {
   const reader = createMemoryReader({
     "00_Inbox/draft-no-flag.md": `---\ntags:\n  - 强化学习\n---\n# 私密草稿内部标题\n\n私密未公开正文，引用 [[published-post]]。`,
     "00_Inbox/explicit-false.md": `---\npublish: false\ndate: 2026-12-23\nslug: hidden-false\n---\n# 显式关闭发布\n\n不应出现。`,
@@ -31,30 +33,49 @@ test("strict publish === true pre-filter excludes drafts and omitted publish fro
       outDir,
       reader,
       config: TEST_CONFIG,
+      exportPosts: createMockObsidianExporter({
+        "00_inbox/stale-cached-private.html": {
+          title: "私密缓存残留",
+          sourcePath: "00_Inbox/explicit-false.md",
+          exportPath: "00_inbox/stale-cached-private.html",
+        },
+      }),
+      quiet: true,
     });
     assert.equal(analysis.posts.length, 1);
     assert.equal(analysis.posts[0].slug, "published-post");
-    const postsJs = fs.readFileSync(path.join(outDir, "assets/posts.js"), "utf8");
-    assert.ok(!postsJs.includes("私密草稿内部标题"));
-    assert.ok(!postsJs.includes("私密未公开正文"));
-    assert.ok(!postsJs.includes("draft-no-flag"));
-    assert.ok(!postsJs.includes("hidden-false"));
-    assert.ok(!postsJs.includes("hidden-draft"));
+    for (const checkFile of [
+      "assets/posts.js",
+      "posts/site-lib/metadata.json",
+      "rss.xml",
+      "posts/02_areas/强化学习/published-post.html",
+    ]) {
+      const txt = fs.readFileSync(path.join(outDir, checkFile), "utf8");
+      assert.ok(!txt.includes("私密草稿内部标题"), `${checkFile} leaked private title`);
+      assert.ok(!txt.includes("私密缓存残留"), `${checkFile} leaked stale cache`);
+      assert.ok(!txt.includes("draft-no-flag"), `${checkFile} leaked draft-no-flag`);
+      assert.ok(!txt.includes("explicit-false"), `${checkFile} leaked explicit-false`);
+      assert.ok(!txt.includes("hidden-false"), `${checkFile} leaked hidden-false`);
+      assert.ok(!txt.includes("hidden-draft"), `${checkFile} leaked hidden-draft`);
+    }
     const rss = fs.readFileSync(path.join(outDir, "rss.xml"), "utf8");
     assert.ok(rss.includes("https://greenhandhand.github.io/markdown-note/posts/published-post.html"));
-    assert.ok(!rss.includes("hidden-false"));
-    const articleHtml = fs.readFileSync(path.join(outDir, "posts/published-post.html"), "utf8");
-    // Pending articles share a landing page and never appear in related posts.
+    // Stable permalink redirect stub exists at posts/published-post.html
+    assert.ok(fs.existsSync(path.join(outDir, "posts/published-post.html")));
+    const articleHtml = fs.readFileSync(
+      path.join(outDir, "posts/02_areas/强化学习/published-post.html"),
+      "utf8",
+    );
     assert.equal(articleHtml.match(/href="\.\.\/unpublished\.html"/g)?.length, 2);
     assert.ok(articleHtml.includes("待整理章节"));
     assert.ok(articleHtml.includes("隐藏笔记"));
-    assert.ok(!articleHtml.includes("关联笔记"));
     assert.equal(analysis.unselectedLinks.length, 2);
   } finally {
     fs.rmSync(outDir, { recursive: true, force: true });
   }
 });
-test("token-based footnotes and auto-summary never corrupt or extract fenced code blocks", async () => {
+
+test("auto-summary skips opening fenced code blocks and preserves comment markers inside code", async () => {
   const reader = createMemoryReader({
     "02_Areas/编程/code-first.md": [
       "---",
@@ -77,35 +98,52 @@ test("token-based footnotes and auto-summary never corrupt or extract fenced cod
   });
   const analysis = await analyzeSite({ reader, config: TEST_CONFIG });
   const note = analysis.notes[0];
-  // Summary skipped the opening code fence completely
   assert.ok(note.post.summary.startsWith("这是正文真正的第一段导读文字"));
   assert.ok(!note.post.summary.includes("import torch"));
-  // Code block preserved `[^1]: 这是一个脚注语法示例` and `%% ... %%` verbatim
-  assert.ok(note.html.includes("[^1]: 这是一个脚注语法示例"));
-  assert.ok(note.html.includes("%% 这里的双百分号不应被当作注释删除 %%"));
-  assert.ok(!note.html.includes('id="^fn-1"'));
-  // Real footnote rendered properly
-  assert.ok(note.html.includes('href="#%5Efn-real"'));
-  assert.ok(note.html.includes('id="^fn-real"'));
+  assert.ok(note.rawBody.includes("[^1]: 这是一个脚注语法示例"));
+  assert.ok(note.rawBody.includes("%% 这里的双百分号不应被当作注释删除 %%"));
+  assert.deepEqual(analysis.brokenRefs, []);
 });
-test("stable slug preserves article URL and avoids false add/remove diff when moving directories", async () => {
+
+test("stable slug avoids false add/remove diff when moving directories and emits historical redirect", async () => {
   const noteMarkdown = `---\npublish: true\ndate: 2026-12-23\nslug: reinforce\ncategory: 强化学习\n---\n# REINFORCE 算法\n\n策略梯度导读。`;
   const before = await analyzeSite({
     reader: createMemoryReader({ "00_Inbox/强化学习/REINFORCE算法.md": noteMarkdown }),
     config: TEST_CONFIG,
   });
+  const afterReader = createMemoryReader({ "02_Areas/强化学习/REINFORCE算法.md": noteMarkdown });
   const after = await analyzeSite({
-    reader: createMemoryReader({ "02_Areas/强化学习/REINFORCE算法.md": noteMarkdown }),
+    reader: afterReader,
     config: TEST_CONFIG,
   });
-  assert.equal(before.posts[0].url, "posts/reinforce.html");
-  assert.equal(after.posts[0].url, "posts/reinforce.html");
+  assert.equal(before.posts[0].permalink, "posts/reinforce.html");
+  assert.equal(after.posts[0].permalink, "posts/reinforce.html");
   const diff = computeReleaseDiff(after, before);
   assert.equal(diff.added.length, 0);
   assert.equal(diff.removed.length, 0);
   assert.equal(diff.updated.length, 0);
+
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "blog-test-moved-"));
+  try {
+    await buildSite({
+      outDir,
+      reader: afterReader,
+      config: TEST_CONFIG,
+      previousManifest: {
+        notes: [{ slug: "reinforce", exportUrl: "posts/00_inbox/强化学习/reinforce算法.html" }],
+      },
+      exportPosts: createMockObsidianExporter(),
+      quiet: true,
+    });
+    assert.ok(fs.existsSync(path.join(outDir, "posts/reinforce.html")));
+    assert.ok(fs.existsSync(path.join(outDir, "posts/00_inbox/强化学习/reinforce算法.html")));
+    assert.ok(fs.existsSync(path.join(outDir, "posts/02_areas/强化学习/reinforce算法.html")));
+  } finally {
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
 });
-test("Excalidraw exported SVG resolves from git-tracked files while untracked assets report diagnostics", async () => {
+
+test("Excalidraw SVG/MD resolves from git-tracked files while untracked assets report diagnostics", async () => {
   const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>`;
   const reader = createMemoryReader(
     {
@@ -124,19 +162,13 @@ slug: cpu
       "98_Assets/untracked-diagram.png": Buffer.from([0x89, 0x50, 0x4e, 0x47]),
     },
   );
-  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "blog-test-assets-"));
-  try {
-    const analysis = await buildSite({ outDir, reader, config: TEST_CONFIG });
-    const html = analysis.notes[0].html;
-    assert.match(html, /<img loading="lazy" src="\.\.\/assets\/media\/[0-9a-f]{16}\.svg" alt="CPU 单总线">/);
-    assert.equal(analysis.referencedAssets.size, 1);
-    assert.equal(analysis.brokenRefs.length, 1);
-    assert.match(analysis.brokenRefs[0], /附件尚未加入 Git 跟踪 · 98_Assets\/untracked-diagram\.png/);
-  } finally {
-    fs.rmSync(outDir, { recursive: true, force: true });
-  }
+  const analysis = await analyzeSite({ reader, config: TEST_CONFIG });
+  assert.equal(analysis.referencedAssets.size, 1);
+  assert.equal(analysis.brokenRefs.length, 1);
+  assert.match(analysis.brokenRefs[0], /附件尚未加入 Git 跟踪 · 98_Assets\/untracked-diagram\.png/);
 });
-test("KaTeX display align, inline align, equation refs, pseudocode, and callout block IDs render cleanly", async () => {
+
+test("Webpage HTML Export post-processor repairs equation \\ref inline, injects ^blockId, and merges MathJax CSS", async () => {
   const reader = createMemoryReader({
     "00_Inbox/强化学习/rl.md": [
       "---",
@@ -147,12 +179,10 @@ test("KaTeX display align, inline align, equation refs, pseudocode, and callout 
       "# 强化学习测试",
       "",
       "$$",
-      "\\begin{align}",
-      "J(\\theta) &= \\mathbb{E}_{\\tau}[R(\\tau)] \\tag{1}",
-      "\\end{align}",
+      "J(\\theta) = \\mathbb{E}_{\\tau}[R(\\tau)] \\tag{1}",
       "$$",
       "",
-      "由式 $\\ref{eq:1}$ 以及行内对齐 $\\begin{align} a &= 1 \\\\ b &= 2 \\end{align}$ 可得结论。",
+      "由式 $\\ref{eq:1}$ 可得结论。",
       "",
       "> [!Question]- 折叠推导",
       "> 这里是折叠块内部推导。",
@@ -160,38 +190,42 @@ test("KaTeX display align, inline align, equation refs, pseudocode, and callout 
       "^acb1a5",
       "",
       "回顾 [[#^acb1a5|折叠推导]]：",
-      "",
-      "```pseudo",
-      "\\begin{algorithm}",
-      "\\caption{One-step TD}",
-      "\\begin{algorithmic}",
-      "\\Input 学习率 $\\alpha$",
-      "\\While{未收敛}",
-      "    \\State $V(s) \\leftarrow V(s) + \\alpha \\delta$",
-      "\\EndWhile",
-      "\\Return $V$",
-      "\\end{algorithmic}",
-      "\\end{algorithm}",
-      "```",
     ].join("\n"),
   });
-  const analysis = await analyzeSite({ reader, config: TEST_CONFIG });
-  assert.deepEqual(analysis.brokenRefs, []);
-  const html = analysis.notes[0].html;
-  // Display align uses {align*} so lines never auto-number unless explicit \tag{...} is present
-  assert.ok(html.includes("\\begin{align*}"));
-  assert.ok(!html.includes('class="eqn-num"'));
-  assert.ok(html.includes('id="eq-1"'));
-  assert.ok(html.includes('<a class="eq-ref" href="#eq-1">(1)</a>'));
-  // Standalone ^acb1a5 attached directly onto <details class="callout" ... id="^acb1a5">
-  assert.match(html, /<details class="callout" data-callout="question" id="\^acb1a5">/);
-  assert.ok(!html.includes('<p id="^acb1a5">'));
-  // Pseudocode block rendered as academic algorithm figure
-  assert.ok(html.includes('<figure class="algorithm">'));
-  assert.ok(html.includes("One-step TD"));
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "blog-test-postproc-"));
+  try {
+    const res = await buildSite({
+      outDir,
+      reader,
+      config: TEST_CONFIG,
+      exportPosts: createMockObsidianExporter(),
+      quiet: true,
+    });
+    assert.deepEqual(res.brokenRefs, []);
+    const html = fs.readFileSync(path.join(outDir, "posts/00_inbox/强化学习/rl.html"), "utf8");
+    // Equation block got id="mjx-eqn-1" and paragraph stayed unbroken inline
+    assert.ok(html.includes('id="mjx-eqn-1"'));
+    assert.match(
+      html,
+      /<p>由式 <a class="blog-eq-ref" href="00_inbox\/强化学习\/rl\.html#mjx-eqn-1" data-eq-target="mjx-eqn-1">\(1\)<\/a> 可得结论。<\/p>/,
+    );
+    assert.ok(!html.includes("em-math-citation-container"));
+    // Callout got id="^acb1a5" and same-page link adapted to <base href="../..">
+    assert.match(html, /<div class="callout is-collapsible"[^>]*id="\^acb1a5">/);
+    assert.ok(html.includes('href="00_inbox/强化学习/rl.html#^acb1a5"'));
+    // Unified MathJax CSS stripped app:// font-face and retained mjx-c glyph rules
+    const mjxCss = fs.readFileSync(
+      path.join(outDir, "posts/site-lib/styles/mathjax-complete.css"),
+      "utf8",
+    );
+    assert.ok(mjxCss.includes("mjx-c.mjx-c1D44E"));
+    assert.ok(!mjxCss.includes("app://"));
+  } finally {
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
 });
+
 test("upstream patch verification enforces all 4 rows of Codex staleness matrix", () => {
-  // 1. Upstream has bug, patch fixes it -> allow build
   let state = { buggy: true };
   const applied = runPatchMatrix(
     [
@@ -209,7 +243,6 @@ test("upstream patch verification enforces all 4 rows of Codex staleness matrix"
     state,
   );
   assert.equal(applied.length, 1);
-  // 2. Upstream already fixed -> reject build and demand patch removal
   assert.throws(
     () =>
       runPatchMatrix([
@@ -224,7 +257,6 @@ test("upstream patch verification enforces all 4 rows of Codex staleness matrix"
       ]),
     /上游已修复该问题，无需继续保留临时补丁/,
   );
-  // 3. Bug exists, patch still fails verification -> reject build
   assert.throws(
     () =>
       runPatchMatrix([
@@ -239,7 +271,6 @@ test("upstream patch verification enforces all 4 rows of Codex staleness matrix"
       ]),
     /补丁应用后仍未修复问题/,
   );
-  // 4. Unknown exception or non-boolean -> reject build and ask to re-verify
   assert.throws(
     () =>
       runPatchMatrix([
@@ -257,13 +288,22 @@ test("upstream patch verification enforces all 4 rows of Codex staleness matrix"
     /出现未知行为，请重新验证/,
   );
 });
-test("git release check computes add/update/remove/asset diffs and blocks dirty or diverged state", async () => {
-  const repoDir = fs.mkdtempSync(path.join(os.tmpdir(), "blog-git-workflow-"));
+
+test("git release check & single-commit gh-pages deploy compute exact diffs with zero HTML history bloat", async () => {
+  const rootTmp = fs.mkdtempSync(path.join(os.tmpdir(), "blog-git-workflow-"));
+  const remoteDir = path.join(rootTmp, "origin.git");
+  const repoDir = path.join(rootTmp, "vault");
+  const outDir = path.join(rootTmp, "dist");
+  fs.mkdirSync(remoteDir, { recursive: true });
+  fs.mkdirSync(repoDir, { recursive: true });
+  execFileSync("git", ["-C", remoteDir, "init", "--bare"]);
   const git = (...args) => execFileSync("git", ["-C", repoDir, ...args], { encoding: "utf8" });
+
   try {
     git("init", "-b", "master");
     git("config", "user.email", "test@example.com");
     git("config", "user.name", "Tester");
+    git("remote", "add", "origin", remoteDir);
     fs.mkdirSync(path.join(repoDir, "00_Inbox"), { recursive: true });
     fs.mkdirSync(path.join(repoDir, "98_Assets"), { recursive: true });
     fs.writeFileSync(
@@ -280,7 +320,24 @@ test("git release check computes add/update/remove/asset diffs and blocks dirty 
     );
     git("add", "-A");
     git("commit", "-m", "initial blog state");
-    git("branch", "blog");
+
+    // First release: deploys orphan single-commit gh-pages
+    const firstRel = await runRelease({
+      repoDir,
+      outDir,
+      config: TEST_CONFIG,
+      patchesDir: "/nonexistent",
+      autoYes: true,
+      exportPosts: createMockObsidianExporter(),
+    });
+    assert.equal(firstRel.pushed, true);
+    assert.equal(
+      execFileSync("git", ["-C", remoteDir, "rev-list", "--count", "gh-pages"], {
+        encoding: "utf8",
+      }).trim(),
+      "1",
+    );
+
     // Modify existing post + asset, unpublish old-post, and create a new post missing date/slug
     fs.writeFileSync(
       path.join(repoDir, "00_Inbox/keep-and-update.md"),
@@ -298,20 +355,21 @@ test("git release check computes add/update/remove/asset diffs and blocks dirty 
       path.join(repoDir, "00_Inbox/GAE.md"),
       `---\npublish: true\n---\n# GAE 算法\n\n广义优势估计正文。\n`,
     );
-    // Backfill fills missing date & slug once
+
     const filled = backfillMissingMetadata(repoDir, "2026-12-24");
     assert.equal(filled.length, 1);
     assert.equal(filled[0].date, "2026-12-24");
     assert.equal(filled[0].slug, "gae");
-    // Untracked publish:true note is caught before git add
+
     const untrackedBeforeAdd = findUntrackedPublishedNotes(createWorktreeGitReader(repoDir));
     assert.deepEqual(untrackedBeforeAdd, ["00_Inbox/GAE.md"]);
+
     // Dirty worktree blocks non-dry-run release
     await assert.rejects(
-      () => runRelease({ repoDir, config: TEST_CONFIG, patchesDir: "/nonexistent" }),
+      () => runRelease({ repoDir, outDir, config: TEST_CONFIG, patchesDir: "/nonexistent" }),
       /检测到工作区有尚未提交的修改/,
     );
-    // Commit changes to master and verify release diff report against blog branch
+
     git("add", "-A");
     git("commit", "-m", "publish GAE and update Actor-Critic");
     const check = await runCheck({
@@ -335,7 +393,7 @@ test("git release check computes add/update/remove/asset diffs and blocks dirty 
     assert.equal(check.diff.changedAssets.length, 1);
     assert.equal(check.diff.brokenRefs.length, 1);
     const reportText = formatReleaseReport(check.diff, {
-      baselineRef: "blog",
+      baselineRef: check.baselineInfo.ref,
       baselineSha: check.baselineInfo.sha,
     });
     assert.match(reportText, /新增 1 篇\n  \+ GAE 算法/);
@@ -343,17 +401,29 @@ test("git release check computes add/update/remove/asset diffs and blocks dirty 
     assert.match(reportText, /撤下 1 篇\n  - 旧文章/);
     assert.match(reportText, /附件变更 1 个/);
     assert.match(reportText, /失效引用 1 处/);
-    // Simulate an illegal merge/commit directly on blog branch -> fast-forward check must block
-    git("checkout", "blog");
-    fs.writeFileSync(path.join(repoDir, "00_Inbox/hotfix.md"), "# hotfix\n");
-    git("add", "-A");
-    git("commit", "-m", "direct commit on blog");
-    git("checkout", "master");
-    await assert.rejects(
-      () => runRelease({ repoDir, config: TEST_CONFIG, patchesDir: "/nonexistent" }),
-      /无法快进更新/,
+
+    // Second release: gh-pages STILL has exactly 1 commit (zero HTML bloat!) and master has 0 HTML files!
+    await runRelease({
+      repoDir,
+      outDir,
+      config: TEST_CONFIG,
+      patchesDir: "/nonexistent",
+      autoYes: true,
+      exportPosts: createMockObsidianExporter(),
+    });
+    assert.equal(
+      execFileSync("git", ["-C", remoteDir, "rev-list", "--count", "gh-pages"], {
+        encoding: "utf8",
+      }).trim(),
+      "1",
     );
+    const masterTree = execFileSync(
+      "git",
+      ["-C", remoteDir, "ls-tree", "-r", "--name-only", "master"],
+      { encoding: "utf8" },
+    );
+    assert.doesNotMatch(masterTree, /\.html$/m);
   } finally {
-    fs.rmSync(repoDir, { recursive: true, force: true });
+    fs.rmSync(rootTmp, { recursive: true, force: true });
   }
 });

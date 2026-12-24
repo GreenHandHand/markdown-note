@@ -9,6 +9,8 @@
 .blog/node_modules/**
 .blog/dist
 .blog/dist/**
+.blog/.export-cache
+.blog/.export-cache/**
 .blog/.build-*
 .blog/.build-*/**
 **/.DS_Store

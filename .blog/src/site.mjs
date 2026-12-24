@@ -6,21 +6,29 @@ import { validateOutput, validatePages } from "./validate.mjs";
 import { esc } from "../web/matching.js";
 import { loadPublishedNotes } from "./content.mjs";
 import { createAssetResolver } from "./assets.mjs";
-import { renderNotes } from "./markdown.mjs";
+import { analyzePublishedNotes } from "./analyzer.mjs";
+import { exportPublishedNotesViaObsidian, captureLiveMathJaxCss } from "./exporter.mjs";
+import { postprocessExportedSite } from "./postprocess.mjs";
 import { loadAndVerifyPatches } from "../patches/index.mjs";
+
 export const blogRoot = fileURLToPath(new URL("../", import.meta.url));
 export const vaultRoot = path.resolve(blogRoot, "..");
+
 export function loadConfig(configPath = path.join(blogRoot, "site.config.json")) {
   return JSON.parse(fs.readFileSync(configPath, "utf8"));
 }
+
 const readTemplate = (name) => fs.readFileSync(path.join(blogRoot, "templates", name), "utf8");
+
 function fillTemplate(text, fields) {
   return text.replace(/\{\{([A-Z_]+)\}\}/g, (_, key) => {
     if (!Object.hasOwn(fields, key)) throw new Error(`未知模板字段: ${key}`);
     return fields[key];
   });
 }
+
 const renderLink = (url, label) => `<a href="${esc(url)}">${esc(label)}</a>`;
+
 function renderHead(config, title, prefix, description) {
   return fillTemplate(readTemplate("head.html"), {
     ROOT: prefix,
@@ -29,7 +37,8 @@ function renderHead(config, title, prefix, description) {
     BIO_PLAIN: esc(description),
   });
 }
-function renderHome(config) {
+
+export function renderHome(config) {
   return fillTemplate(readTemplate("index.html"), {
     HEAD: renderHead(config, config.site_title, "", config.bio),
     AUTHOR: esc(config.author),
@@ -50,24 +59,24 @@ function renderHome(config) {
       .join(""),
   });
 }
-function renderUnpublished(config) {
+
+export function renderUnpublished(config) {
   return fillTemplate(readTemplate("unpublished.html"), {
     HEAD: renderHead(config, `暂未发布 · ${config.site_title}`, "", "这篇笔记还在整理中。"),
     AUTHOR: esc(config.author),
   });
 }
+
 function writeShell(outDir, posts, config) {
   const assetsDir = path.join(outDir, "assets");
   fs.mkdirSync(assetsDir, { recursive: true });
   for (const file of [
     "theme.css",
     "home.css",
-    "reader.css",
     "preferences.js",
     "matching.js",
     "search.js",
     "home.js",
-    "reader.js",
   ]) {
     fs.copyFileSync(path.join(blogRoot, "web", file), path.join(assetsDir, file));
   }
@@ -75,15 +84,17 @@ function writeShell(outDir, posts, config) {
     path.join(assetsDir, "posts.js"),
     `window.BLOG_POSTS_INDEX = ${JSON.stringify(posts).replaceAll("<", "\\u003c")};\n`,
   );
-  const indexHtml = renderHome(config);
-  fs.writeFileSync(path.join(outDir, "index.html"), indexHtml);
+  fs.writeFileSync(path.join(outDir, "index.html"), renderHome(config));
   fs.writeFileSync(path.join(outDir, "unpublished.html"), renderUnpublished(config));
+
   const base = config.site_url.replace(/\/+$/, "") + "/";
   const items = posts.slice(0, 30).map((p) => {
-    const url = esc(base + p.url);
+    const stableRel = p.permalink || p.url;
+    const url = esc(base + stableRel);
     return (
       `<item><title>${esc(p.title)}</title>` +
       `<link>${url}</link><guid>${url}</guid>` +
+      `<category>${esc(p.category)}</category>` +
       `<pubDate>${new Date(p.date).toUTCString()}</pubDate>` +
       `<description>${esc(p.summary)}</description></item>`
     );
@@ -95,83 +106,59 @@ function writeShell(outDir, posts, config) {
       `<title>${esc(config.site_title)}</title>` +
       `<link>${esc(base)}</link>` +
       `<description>${esc(config.bio)}</description>` +
+      `<language>zh-CN</language>` +
       items.join("") +
       `</channel></rss>`,
   );
   fs.writeFileSync(path.join(outDir, ".nojekyll"), "");
 }
-const hasMermaid = (note) => /<code class="language-mermaid">/i.test(note.html);
 
-function renderArticleHtml(note, prev, next, notes, config) {
-  const p = note.post;
-  const catLink =
-    `<a class="meta-cat" href="../index.html?cat=${encodeURIComponent(p.category)}#archive">${esc(p.category)}</a>`;
-  const navCard = (item, kind) => {
-    if (!item) return "<div></div>";
-    const label =
-      kind === "prev"
-        ? `← 上一篇 · ${esc(item.category)}`
-        : `${esc(item.category)} · 下一篇 →`;
-    return (
-      `<a class="blog-pn-link ${kind}" href="${esc(path.posix.basename(item.url))}">` +
-      `<span class="blog-pn-label">${label}</span>` +
-      `<span class="blog-pn-title">${esc(item.title)}</span></a>`
-    );
+export function buildManifestPayload(analysis, headSha = "") {
+  return {
+    version: 1,
+    generatedAt: new Date().toISOString(),
+    headSha,
+    config: analysis.config,
+    notes: analysis.notes.map((n) => ({
+      slug: n.slug,
+      key: n.key,
+      signature: n.signature,
+      exportUrl: n.post.url,
+      post: {
+        slug: n.post.slug,
+        title: n.post.title,
+        date: n.post.date,
+        category: n.post.category,
+        permalink: n.post.permalink,
+      },
+    })),
+    referencedAssets: Object.fromEntries(
+      [...analysis.referencedAssets.entries()].sort(([a], [b]) => a.localeCompare(b)),
+    ),
   };
-  const incoming = notes.filter((other) => other.outbound.has(p)).map((other) => other.post);
-  const related = [...new Set([...note.outbound, ...incoming])];
-  const tagsHtml = p.tags?.length
-    ? `<div class="blog-article-tags">${p.tags.map((t) => `<span>#${esc(t)}</span>`).join("")}</div>`
-    : "";
-  const proseClass = ["prose", ...(note.cssClasses || [])].join(" ");
-  const g = config.giscus;
-  let comments = "";
-  if (note.comments && g?.enabled && g.repo && g.repo_id && g.category_id) {
-    const settings = {
-      repo: g.repo, "repo-id": g.repo_id, category: g.category, "category-id": g.category_id,
-      mapping: g.mapping || "specific", term: note.term, strict: g.strict ?? "0",
-      "reactions-enabled": g.reactions_enabled ?? "1", "input-position": g.input_position || "top",
-      lang: g.lang || "zh-CN", "theme-light": g.theme_light || "light", "theme-dark": g.theme_dark || "dark",
-    };
-    const attrs = Object.entries(settings).map(([key, val]) => `data-${key}="${esc(val)}"`);
-    comments = `<section class="blog-comments-section"><div class="blog-comments-header"><span class="blog-comments-title">评论</span></div><div class="giscus" ${attrs.join(" ")}></div></section>`;
-  }
-  return fillTemplate(readTemplate("reader.html"), {
-    HEAD: renderHead(config, `${p.title} · ${config.author}`, "../", p.summary),
-    DIAGRAMS: hasMermaid(note)
-      ? '<script defer src="../assets/mermaid.min.js"></script>'
-      : "",
-    AUTHOR: esc(config.author),
-    SLUG: esc(p.slug),
-    TITLE: esc(p.title),
-    CATEGORY: catLink,
-    DATE: p.date,
-    WORDS: p.word_count.toLocaleString("en-US"),
-    TIME: String(p.read_min),
-    TAGS: tagsHtml,
-    PROSE_CLASS: esc(proseClass),
-    BODY: note.html,
-    COMMENTS: comments,
-    TOC: note.toc
-      .map((h) => `<li class="toc-item ${h.level}">${renderLink("#" + encodeURIComponent(h.id), h.text)}</li>`)
-      .join(""),
-    RELATED: related.length
-      ? `<section class="related"><h3>关联笔记</h3><div class="related-links">${related.map((o) => renderLink(path.posix.basename(o.url), o.title)).join("")}</div></section>`
-      : "",
-    PREV: navCard(prev, "prev"),
-    NEXT: navCard(next, "next"),
-  });
 }
-// The read-only check runs the same templates as the on-disk build.
-export function checkPageLinks({ config, posts, notes }) {
+
+export function manifestToBaseline(manifest) {
+  if (!manifest || typeof manifest !== "object") return null;
+  return {
+    config: manifest.config || {},
+    notes: (manifest.notes || []).map((n) => ({
+      slug: n.slug,
+      key: n.key,
+      signature: n.signature,
+      exportUrl: n.exportUrl,
+      post: n.post || { title: n.title || n.slug },
+    })),
+    referencedAssets: new Map(Object.entries(manifest.referencedAssets || {})),
+  };
+}
+
+export function checkPageLinks({ config }) {
   const pages = new Map([
     ["index.html", renderHome(config)],
     ["unpublished.html", renderUnpublished(config)],
   ]);
-  notes.forEach((note, i) => pages.set(note.post.url,
-    renderArticleHtml(note, posts[i - 1], posts[i + 1], notes, config)));
-  // Assets are verified against the staging directory after copying.
-  return validatePages(pages, file => file === "rss.xml" || file.startsWith("assets/"));
+  return validatePages(pages, (file) => file === "rss.xml" || file.startsWith("assets/"));
 }
 
 export async function analyzeSite({
@@ -183,13 +170,13 @@ export async function analyzeSite({
   const warnings = [];
   const publishedRecords = loadPublishedNotes(reader, warnings);
   const assetResolver = createAssetResolver(reader);
-  const notes = renderNotes(publishedRecords, config, assetResolver);
+  const notes = analyzePublishedNotes(publishedRecords, config, assetResolver);
   const posts = notes.map((n) => n.post);
   for (const n of notes) {
     for (const item of n.diagnostics.hiddenLinks) warnings.push(n.key + " · " + item);
   }
-  if (new Set(posts.map((p) => p.url)).size !== notes.length) {
-    throw new Error("生成的文章 URL 发生冲突");
+  if (new Set(posts.map((p) => p.slug)).size !== notes.length) {
+    throw new Error("生成的文章 slug 发生冲突");
   }
   const brokenRefs = notes.flatMap((n) =>
     [...n.diagnostics.brokenRefs, ...n.diagnostics.formulaWarnings].map(
@@ -211,11 +198,19 @@ export async function analyzeSite({
     unselectedLinks,
   };
 }
+
 export async function buildSite({
   outDir,
   reader,
   config = loadConfig(),
   patchesDir = path.join(blogRoot, "patches"),
+  cacheDir = path.join(blogRoot, ".export-cache"),
+  skipExport = false,
+  forceFullExport = false,
+  previousManifest = null,
+  headSha = "",
+  exportPosts = null,
+  quiet = false,
 }) {
   outDir = outputPath(outDir);
   const analysis = await analyzeSite({ reader, config, patchesDir });
@@ -223,36 +218,81 @@ export async function buildSite({
   fs.mkdirSync(parentDir, { recursive: true });
   const stagingDir = fs.mkdtempSync(path.join(parentDir, ".build-"));
   try {
-    writeShell(stagingDir, analysis.posts, config);
-    if (analysis.notes.some(hasMermaid)) {
-      const mermaid = path.join(blogRoot, "node_modules/mermaid");
-      fs.copyFileSync(path.join(mermaid, "dist/mermaid.min.js"), path.join(stagingDir, "assets/mermaid.min.js"));
-      fs.copyFileSync(path.join(mermaid, "LICENSE"), path.join(stagingDir, "assets/mermaid-license.txt"));
-    }
-    analysis.assetResolver.emitAssets(stagingDir);
-    const katexDist = path.join(blogRoot, "node_modules/katex/dist");
-    fs.copyFileSync(
-      path.join(katexDist, "katex.min.css"),
-      path.join(stagingDir, "assets/katex.min.css"),
-    );
-    fs.cpSync(path.join(katexDist, "fonts"), path.join(stagingDir, "assets/fonts"), {
-      recursive: true,
-    });
-    fs.copyFileSync(
-      path.join(blogRoot, "node_modules/katex/LICENSE"),
-      path.join(stagingDir, "assets/katex-license.txt"),
-    );
-    fs.mkdirSync(path.join(stagingDir, "posts"), { recursive: true });
-    analysis.notes.forEach((note, idx) => {
-      const html = renderArticleHtml(
-        note,
-        analysis.posts[idx - 1],
-        analysis.posts[idx + 1],
-        analysis.notes,
+    const stagingPostsDir = path.join(stagingDir, "posts");
+    let extraMathJaxCss = "";
+    if (exportPosts) {
+      await exportPosts({
+        targetPostsDir: stagingPostsDir,
+        notes: analysis.notes,
         config,
+      });
+    } else if (analysis.notes.length > 0) {
+      await exportPublishedNotesViaObsidian({
+        vaultRoot: reader.root || vaultRoot,
+        cacheDir,
+        targetPostsDir: stagingPostsDir,
+        publishedKeys: analysis.notes.map((n) => n.key),
+        siteTitle: config.site_title,
+        skipExport,
+        forceFullExport,
+        quiet,
+      });
+      extraMathJaxCss = captureLiveMathJaxCss(reader.root || vaultRoot);
+    } else {
+      fs.mkdirSync(path.join(stagingPostsDir, "site-lib"), { recursive: true });
+      fs.writeFileSync(
+        path.join(stagingPostsDir, "site-lib", "metadata.json"),
+        JSON.stringify({ webpages: {}, shownInTree: [], allFiles: [], attachments: [] }),
       );
-      fs.writeFileSync(path.join(stagingDir, note.post.url), html, { flag: "wx" });
+    }
+
+    // Drop pre-analysis link diagnostics on notes before postprocess repopulates from real exported HTML,
+    // while retaining asset & duplicate-footnote diagnostics discovered from source.
+    for (const n of analysis.notes) {
+      n.diagnostics.unselectedLinks.clear();
+      n.diagnostics.hiddenLinks.clear();
+      for (const item of [...n.diagnostics.brokenRefs]) {
+        if (item.startsWith("缺失章节锚点") || item.startsWith("缺失公式编号")) {
+          n.diagnostics.brokenRefs.delete(item);
+        }
+      }
+    }
+
+    postprocessExportedSite({
+      stagingDir,
+      blogRoot,
+      notes: analysis.notes,
+      config,
+      extraMathJaxCss,
+      previousManifest,
+      quiet,
     });
+
+    // Refresh aggregated warnings & brokenRefs after HTML post-processing
+    const baseWarnings = analysis.warnings.filter((w) => !w.includes("未公开双链缺少别名"));
+    for (const n of analysis.notes) {
+      for (const item of n.diagnostics.hiddenLinks) baseWarnings.push(n.key + " · " + item);
+    }
+    analysis.warnings = baseWarnings;
+    analysis.brokenRefs = analysis.notes.flatMap((n) =>
+      [...n.diagnostics.brokenRefs, ...n.diagnostics.formulaWarnings].map(
+        (msg) => `${n.post.title} (${n.key}): ${msg}`,
+      ),
+    );
+    analysis.unselectedLinks = analysis.notes.flatMap((n) =>
+      [...n.diagnostics.unselectedLinks].map((msg) => `${n.post.title}: ${msg}`),
+    );
+
+    if (!quiet) {
+      console.log(`[3/3] 正在生成主页、RSS 订阅源与静态完整性校验 (共 ${analysis.posts.length} 篇文章)...`);
+    }
+    writeShell(stagingDir, analysis.posts, config);
+    fs.writeFileSync(
+      path.join(stagingDir, "manifest.json"),
+      JSON.stringify(buildManifestPayload(analysis, headSha), null, 2) + "\n",
+      "utf8",
+    );
+
     validateOutput(stagingDir);
     installOutput(stagingDir, outDir);
   } catch (error) {

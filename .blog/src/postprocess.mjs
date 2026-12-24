@@ -152,7 +152,6 @@ export function repairEquationCitations(htmlText, expRel, brokenRefs = null) {
   outParts.push(htmlText.slice(pos));
   htmlText = outParts.join("");
 
-  const encodedExpRel = encodePosixUrl(expRel);
   htmlText = htmlText.replace(
     /(?:<span>\s*)?<div class="em-math-citation-container">\s*((?:<(?:strong|em|b|i)>)*)\s*<span class="em-math-citation">\(([^)]+)\)<\/span>\s*((?:<\/(?:strong|em|b|i)>)*)\s*<\/div>(?:\s*<\/span>)?/g,
     (_, preTags = "", numTxt = "", postTags = "") => {
@@ -162,7 +161,7 @@ export function repairEquationCitations(htmlText, expRel, brokenRefs = null) {
         if (brokenRefs) brokenRefs.add(`缺失公式编号 · ${eqId}`);
         return `${preTags}<span class="eq-ref-missing">(${esc(cleanNum)})</span>${postTags}`;
       }
-      const href = `${encodedExpRel}#${encodeURIComponent(eqId)}`;
+      const href = `${expRel}#${eqId}`;
       return `${preTags}<a class="blog-eq-ref" href="${esc(href)}" data-eq-target="${esc(eqId)}">(${esc(cleanNum)})</a>${postTags}`;
     },
   );
@@ -182,10 +181,8 @@ function extractSearchTokensFromMd(mdChunk) {
 
 export function injectBlockReferenceIds(htmlText, rawBody, expRel) {
   htmlText = htmlText.replace(/\s+id="\^[A-Za-z0-9_-]+"/g, "");
-  const encodedExpRel = encodePosixUrl(expRel);
-  htmlText = htmlText.replace(
-    /(<a\s+[^>]*class="[^"]*internal-link[^"]*"[^>]*href=")(#[^"]+")/gi,
-    (_, prefix, hashPart) => `${prefix}${esc(encodedExpRel)}${hashPart}`,
+  htmlText = htmlText.replace(/<a\b[^>]*class="[^"]*internal-link[^"]*"[^>]*>/gi, (tag) =>
+    tag.replace(/\shref="(#[^"]*)"/i, (_, hashPart) => ` href="${esc(expRel)}${hashPart}"`),
   );
   if (!rawBody) return htmlText;
 
@@ -252,7 +249,10 @@ export function injectBlockReferenceIds(htmlText, rawBody, expRel) {
       for (const tk of searchKeys) {
         let pPos = htmlText.indexOf(tk);
         while (pPos !== -1) {
-          const cOpen = htmlText.lastIndexOf('<div class="callout', pPos);
+          let cOpen = -1;
+          for (const cm of htmlText.slice(0, pPos).matchAll(/<div class="callout(?=[\s"])/g)) {
+            cOpen = cm.index;
+          }
           if (cOpen !== -1) {
             const windowPlain = htmlText
               .slice(cOpen, Math.min(htmlText.length, pPos + 800))
@@ -270,7 +270,11 @@ export function injectBlockReferenceIds(htmlText, rawBody, expRel) {
         const snip = texSnippets.at(-1);
         let pPos = htmlText.indexOf(esc(snip.slice(0, 24)));
         if (pPos === -1) pPos = htmlText.indexOf(snip.slice(0, 18));
-        if (pPos !== -1) anchorPos = htmlText.lastIndexOf('<div class="callout', pPos);
+        if (pPos !== -1) {
+          for (const cm of htmlText.slice(0, pPos).matchAll(/<div class="callout(?=[\s"])/g)) {
+            anchorPos = cm.index;
+          }
+        }
       }
     } else if (isMathOnly && texSnippets.length) {
       const snip = texSnippets.at(-1).slice(0, 22);
@@ -366,7 +370,7 @@ export function buildPageAnchorIndex(htmlText) {
 export function collectExplicitAliases(rawBody) {
   const aliases = new Set();
   if (!rawBody) return aliases;
-  for (const m of rawBody.matchAll(/(?<!!)\[\[([^\]\n]+)\]\]/g)) {
+  for (const m of rawBody.matchAll(/(?<!!)\[\[([^\[\]\n]+)\]\]/g)) {
     const parts = m[1].split(/\\?\|/);
     if (parts.length > 1) {
       const alias = parts
@@ -442,13 +446,13 @@ export function sanitizeAndResolveHtmlLinks({
         const targetIdx = anchorIndexes.get(targetExpRel);
         const resolvedId = targetIdx ? targetIdx.resolve(decodedHash) : decodedHash;
         if (resolvedId) {
-          hashSuffix = `#${encodeURIComponent(resolvedId)}`;
+          hashSuffix = `#${resolvedId.replace(/ /g, "%20")}`;
         } else {
           diagnostics?.brokenRefs?.add(`缺失章节锚点 · ${targetExpRel}#${decodedHash}`);
           if (targetExpRel === expRel) return innerHtml;
         }
       }
-      const nextHref = `${encodePosixUrl(targetExpRel)}${hashSuffix}`;
+      const nextHref = `${targetExpRel.replace(/ /g, "%20")}${hashSuffix}`;
       const nextAttrs = attrs.replace(/\shref="[^"]*"/i, ` href="${esc(nextHref)}"`);
       return `<a${nextAttrs}>${innerHtml}</a>`;
     }
@@ -482,7 +486,7 @@ export function sanitizeAndResolveHtmlLinks({
       }
     }
 
-    return `<a class="internal-link unpublished" href="../unpublished.html" title="暂未发布">${esc(safeLabel)}</a>`;
+    return `<a class="blog-unpublished-link unpublished" href="../unpublished.html" title="暂未发布">${esc(safeLabel)}</a>`;
   });
 }
 
@@ -496,6 +500,10 @@ function patchWebpageRuntimeScripts(siteLibDir, buildVer) {
       .replace(
         '(ObsidianSite.document?.pathname?.split("#")[0]?.split("?")[0]??"")+(t??"")',
         '(ObsidianSite.document?.pathname?.split("#")[0]?.split("?")[0]??"")',
+      )
+      .replace(
+        ':t?.split("?")[0]?.split("#")[0]?.trim()??""',
+        ':(()=>{const _p=t?.split("?")[0]?.split("#")[0]?.trim()??"";try{return decodeURIComponent(_p)}catch(_){return _p}})()',
       )
       .replace(
         'o&&(this.sizerEl.innerHTML=o.getHeaderWithContentRecursive().map((t=>t.outerHTML)).join(""))',

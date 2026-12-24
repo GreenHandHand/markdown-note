@@ -674,12 +674,14 @@ li,
   color: var(--text-normal);
 }
 
+.markdown-rendered a.blog-unpublished-link,
 .markdown-rendered a.internal-link.unpublished {
   color: var(--text-muted) !important;
   text-decoration: underline dotted var(--text-faint) !important;
   text-underline-offset: 3px;
 }
 
+.markdown-rendered a.blog-unpublished-link:hover,
 .markdown-rendered a.internal-link.unpublished:hover {
   color: var(--editorial-accent) !important;
 }

@@ -15,9 +15,6 @@
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
-    "js-yaml": "4.1.1",
-    "katex": "0.16.45",
-    "markdown-it": "14.1.1",
-    "mermaid": "11.14.0"
+    "js-yaml": "4.1.1"
   }
 }
