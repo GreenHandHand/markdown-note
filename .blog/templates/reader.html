@@ -1,0 +1,38 @@
+{{HEAD}}
+  <link rel="stylesheet" href="../assets/katex.min.css" />
+  <link rel="stylesheet" href="../assets/reader.css" />
+  <script type="module" src="../assets/reader.js"></script>
+</head>
+<body>
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <nav><a class="site-brand" href="../index.html">{{AUTHOR}}</a><span>/</span>{{CATEGORY}}</nav>
+      <div class="util-actions">
+        <button id="openSearchBtn" class="search-btn" aria-label="搜索">搜索 <span>⌘K</span></button>
+        <button id="preferences" class="icon-btn" aria-label="排版设置">Aa</button>
+        <button class="icon-btn" id="theme" aria-label="切换主题">◐</button>
+        <div class="font-popover" id="fonts">
+          <button class="fp-opt" data-font="songti-georgia">Georgia + 宋体</button>
+          <button class="fp-opt" data-font="pingfang-georgia">Georgia + 苹方</button>
+          <button class="fp-opt" data-font="wenkai-georgia">Georgia + 霞鹜文楷</button>
+          <button class="fp-opt" data-font="wenkai-maple">Maple + 霞鹜文楷</button>
+          <button class="fp-opt" id="size">切换字号</button>
+          <button class="fp-opt" id="zen">切换专注模式 · Z</button>
+        </div>
+      </div>
+    </div>
+    <progress max="1" value="0" aria-label="阅读进度"></progress>
+  </header>
+  <main class="reading">
+    <article>
+      <header><p>{{DATE}}　·　{{CATEGORY}}　·　{{TIME}} min</p><h1>{{TITLE}}</h1></header>
+      <div class="prose">{{BODY}}</div>
+      {{RELATED}}
+      <nav class="neighbors">{{PREV}}{{NEXT}}</nav>
+      {{COMMENTS}}
+    </article>
+    <aside><details open><summary>目录</summary><ul>{{TOC}}</ul></details></aside>
+  </main>
+  <dialog id="zoom" aria-label="预览大图"><img alt="" /></dialog>
+</body>
+</html>

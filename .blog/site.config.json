@@ -1,0 +1,54 @@
+{
+  "site_title": "Jincong 的研究与笔记",
+  "author": "Jincong",
+  "site_url": "https://greenhandhand.github.io/markdown-note",
+  "bio": "关注强化学习、长时程智能体与计算机底层系统，这里整理日常研究与数学、计算机基础学科的定型笔记。",
+  "links": [
+    {
+      "label": "GitHub",
+      "url": "https://github.com/GreenHandHand"
+    },
+    {
+      "label": "Email",
+      "url": "mailto:781740145@qq.com"
+    }
+  ],
+  "about_sections": [
+    {
+      "title": "关于",
+      "content": "这里收录我经过整理与推演的定型笔记。草稿与日常记录留在本地 Obsidian 库中沉淀，成体系的章节在定稿后归档至此。"
+    },
+    {
+      "title": "关注方向",
+      "items": [
+        "强化学习与长时程智能体（Policy Gradient / Actor-Critic / RLHF & DPO / Agentic RL）",
+        "并行计算与深度学习系统（CUDA / Triton / C++ & Rust）",
+        "数学基础与统计推断（线性代数、矩阵分析、概率论与数理统计）",
+        "计算机系统基础（操作系统、计算机组成原理、计算机网络、数据结构与算法）"
+      ]
+    }
+  ],
+  "giscus": {
+    "enabled": true,
+    "repo": "",
+    "repo_id": "",
+    "category": "Announcements",
+    "category_id": "",
+    "mapping": "specific",
+    "strict": "0",
+    "reactions_enabled": "1",
+    "input_position": "top",
+    "lang": "zh-CN",
+    "theme_light": "noborder_light",
+    "theme_dark": "noborder_dark"
+  },
+  "featured": {
+    "REINFORCE 算法": "环境不可导时，怎样用采样得到的轨迹直接优化策略？",
+    "Actor-Critic 算法": "不等一局结束，怎样提前评价刚才的动作？",
+    "特征值与特征向量": "矩阵变换下，哪些方向会保持不变？"
+  },
+  "categories": {
+    "00_Inbox/AgenticRL/RLHF.md": "强化学习",
+    "00_Inbox/深度学习/DPO.md": "强化学习"
+  }
+}

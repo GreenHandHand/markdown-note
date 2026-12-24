@@ -1,0 +1,134 @@
+{{HEAD}}
+  <link rel="stylesheet" href="assets/home.css" />
+  <script type="module" src="assets/home.js"></script>
+</head>
+<body>
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <a class="site-brand" href="index.html" id="brandHomeLink">{{AUTHOR}}</a>
+
+      <nav class="nav-links" id="navLinks" aria-label="主导航">
+        <button class="nav-link active" data-view="writing">文章</button>
+        <button class="nav-link" data-view="topics">专题</button>
+        <button class="nav-link" data-view="about">关于</button>
+        <span class="nav-underline" id="navUnderline"></span>
+      </nav>
+
+      <div class="util-actions">
+        <button aria-label="搜索" class="search-btn" id="openSearchBtn" title="搜索 (⌘K)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span>⌘K</span>
+        </button>
+
+        <button class="icon-btn" id="fontPresetBtn" title="切换字体">Aa</button>
+        <div class="font-popover" id="fontPopover">
+          <a class="fp-opt mobile-rss" href="rss.xml">RSS 订阅</a>
+          <button class="fp-opt" data-font="songti-georgia">Georgia + 宋体</button>
+          <button class="fp-opt" data-font="pingfang-georgia">Georgia + 苹方</button>
+          <button class="fp-opt" data-font="wenkai-georgia">Georgia + 霞鹜文楷</button>
+          <button class="fp-opt" data-font="wenkai-maple">Maple + 霞鹜文楷</button>
+        </div>
+
+        <a class="icon-btn" href="rss.xml" target="_blank" title="RSS" aria-label="RSS">
+          <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+        </a>
+
+        <button class="icon-btn" id="themeToggleBtn" title="切换亮/暗色主题">
+          <svg id="iconSun" width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <svg id="iconMoon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <section class="view-panel active" id="view-writing">
+      <div class="hero">
+        <div class="hero-copy">
+          <h1 class="hero-title">{{SITE_TITLE}}</h1>
+          <p class="hero-bio">{{BIO_HTML}}</p>
+          <div class="hero-links">
+            {{HERO_LINKS_HTML}}
+          </div>
+        </div>
+
+        <div class="hero-constellation" aria-hidden="true">
+          {{GRAPH}}
+        </div>
+      </div>
+
+      <div class="featured-section" id="featuredSection">
+        <h2 class="featured-heading">精选导读</h2>
+        <div class="featured-columns" id="featuredColumns"></div>
+      </div>
+
+      <div class="workspace" id="archive">
+        <aside class="topic-sidebar" aria-label="专题分类">
+          <h2 class="sidebar-heading">专题</h2>
+          <div class="rail-list" id="categoryRail">
+            <span class="rail-dot" id="railDot"></span>
+          </div>
+        </aside>
+
+        <div>
+          <div class="stream-header">
+            <div class="stream-header-left">
+              <h2 class="stream-title" id="streamTitle">全部文章</h2>
+
+              <div class="inline-dd" id="yearDdWrap">
+                <button class="bare-dd-btn tabular" id="yearDdBtn" type="button">
+                  <span id="yearDdLabel">全部年份</span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="bare-dd-menu tabular" id="yearDdMenu"></div>
+              </div>
+
+              <div class="inline-dd" id="sortDdWrap">
+                <button class="bare-dd-btn" id="sortDdBtn" type="button">
+                  <span id="sortDdLabel">最新排序</span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="bare-dd-menu" id="sortDdMenu">
+                  <button class="bare-dd-opt" data-val="newest" type="button">最新排序</button>
+                  <button class="bare-dd-opt" data-val="oldest" type="button">最早排序</button>
+                  <button class="bare-dd-opt" data-val="words" type="button">长文优先</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="stream-header-right">
+              <input type="text" aria-label="筛选文章" class="quiet-filter" id="inlineFilterInput" placeholder="筛选…" autocomplete="off" />
+              <div class="view-toggles">
+                <button class="view-icon-btn active" aria-label="导读视图" id="btnDetailedView" title="导读视图">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="14" y2="12"/><line x1="4" y1="18" x2="18" y2="18"/></svg>
+                </button>
+                <button class="view-icon-btn" aria-label="紧凑目录" id="btnCompactView" title="紧凑目录">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="4.5" cy="6" r="1" fill="currentColor"/><line x1="8.5" y1="6" x2="20" y2="6"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><line x1="8.5" y1="12" x2="20" y2="12"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/><line x1="8.5" y1="18" x2="20" y2="18"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="entries-stage" id="entriesStage">
+            <div id="entriesContainer" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view-panel" id="view-topics">
+      <div class="topics-grid" id="topicsGrid"></div>
+    </section>
+
+    <section class="view-panel" id="view-about">
+      <div class="about-wrap">
+        {{ABOUT_HTML}}
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    © {{CURRENT_YEAR}} {{AUTHOR}}
+  </footer>
+</body>
+</html>

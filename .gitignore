@@ -5,9 +5,12 @@
 !.github/**
 !.blog/
 !.blog/**
-.blog/node_modules/
-.blog/dist/
-.blog/.build-*/
+.blog/node_modules
+.blog/node_modules/**
+.blog/dist
+.blog/dist/**
+.blog/.build-*
+.blog/.build-*/**
 **/.DS_Store
 !.obsidian/
 !.obsidian.vimrc
