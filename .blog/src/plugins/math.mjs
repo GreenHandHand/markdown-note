@@ -7,7 +7,7 @@ function renderKatexExpr(rawExpr, displayMode, note) {
     const id = ref[1].trim();
     return `<a class="eq-ref" href="#eq-${encodeURIComponent(id)}">(${esc(id)})</a>`;
   }
-  const tag = trimmed.match(/\\tag\{([^}]+)\}/)?.[1]?.trim();
+  const tags = [...trimmed.matchAll(/\\tag\{([^}]+)\}/g)].map(m => m[1].trim());
   // KaTeX 0.16.45 natively supports displayMode {align} / {align*}.
   // Only normalize {align} -> {aligned} inside inline $...$ (Obsidian/MathJax extension).
   const expr = displayMode
@@ -21,8 +21,10 @@ function renderKatexExpr(rawExpr, displayMode, note) {
       maxSize: 50,
       output: "htmlAndMathml",
     });
-    if (tag) {
-      return `<div class="equation" id="eq-${esc(tag)}">${html}</div>`;
+    if (tags.length) {
+      // All numbers in the same align environment jump to its shared KaTeX layout.
+      const anchors = tags.slice(1).map(id => `<span id="eq-${esc(id)}"></span>`).join("");
+      return `<div class="equation" id="eq-${esc(tags[0])}">${anchors}${html}</div>`;
     }
     return html;
   } catch (error) {
@@ -213,7 +215,7 @@ export function mathPlugin(md) {
     const tok = tokens[i];
     const html = renderKatexExpr(tok.content, true, note);
     const idAttr = tok.attrGet("id");
-    if (idAttr && !html.startsWith('<div class="equation"')) {
+    if (idAttr) {
       return `<div class="math-anchor" id="${esc(idAttr)}">${html}</div>`;
     }
     return html;
@@ -224,7 +226,9 @@ export function mathPlugin(md) {
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     const info = (tokens[idx].info || "").trim().split(/\s+/)[0].toLowerCase();
     if (info === "pseudo" || info === "pseudocode") {
-      return renderPseudocode(tokens[idx].content, env);
+      const id = tokens[idx].attrGet("id");
+      const html = renderPseudocode(tokens[idx].content, env);
+      return id ? `<div id="${esc(id)}">${html}</div>` : html;
     }
     return defaultFence(tokens, idx, options, env, self);
   };

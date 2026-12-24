@@ -106,7 +106,11 @@ export function parseFrontmatter(rawMarkdown, key) {
       throw new Error(`${key} 文章属性格式无效`);
     }
   }
-  for (const field of ["publish", "pinned", "comments", "draft"]) {
+  if ("publish" in meta && meta.publish !== null && typeof meta.publish !== "boolean") {
+    throw new Error(`${key} 的 publish 属性需要布尔值 true 或 false`);
+  }
+  if (meta.publish !== true || meta.draft === true) return { meta, body };
+  for (const field of ["pinned", "comments", "draft"]) {
     if (field in meta && meta[field] !== null && typeof meta[field] !== "boolean") {
       throw new Error(`${key} 的 ${field} 属性需要布尔值 true 或 false`);
     }
@@ -121,14 +125,14 @@ function validateDate(dateVal, key) {
     !Number.isFinite(Date.parse(date)) ||
     new Date(date).toISOString().slice(0, 10) !== date
   ) {
-    throw new Error(`${key} 缺少有效的 date 属性（格式应为 YYYY-MM-DD）`);
+    throw new Error(`${key} 请检查或运行 npm run metadata，缺少有效的 date 属性（格式应为 YYYY-MM-DD）`);
   }
   return date;
 }
 function validateSlug(slugVal, key) {
   const slug = String(slugVal ?? "").trim();
   if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) {
-    throw new Error(`${key} 缺少有效的 slug 属性（仅允许小写字母、数字和连字符）`);
+    throw new Error(`${key} 请检查或运行 npm run metadata，缺少有效的 slug 属性（仅允许小写字母、数字和连字符）`);
   }
   return slug;
 }
@@ -147,7 +151,7 @@ export function createWorktreeGitReader(repoDir) {
   for (const entry of rawTracked.split("\0")) {
     if (!entry) continue;
     const full = path.join(root, entry);
-    if (fs.existsSync(full) && fs.statSync(full).isFile()) {
+    if (fs.lstatSync(full, { throwIfNoEntry: false })?.isFile()) {
       trackedMap.set(toPosixNfc(entry), entry);
     }
   }
@@ -155,7 +159,7 @@ export function createWorktreeGitReader(repoDir) {
   for (const entry of rawUntracked.split("\0")) {
     if (!entry) continue;
     const full = path.join(root, entry);
-    if (fs.existsSync(full) && fs.statSync(full).isFile()) {
+    if (fs.lstatSync(full, { throwIfNoEntry: false })?.isFile()) {
       untrackedMap.set(toPosixNfc(entry), entry);
     }
   }
@@ -262,13 +266,25 @@ export function createMemoryReader(trackedFiles = {}, untrackedFiles = {}) {
  * Strictly filter `meta.publish === true && meta.draft !== true` BEFORE
  * any indexing, link resolution, backlink graph, search data, or RSS generation.
  */
-export function loadPublishedNotes(reader) {
+function readCandidate(raw, key, warnings) {
+  try {
+    return parseFrontmatter(raw, key);
+  } catch (error) {
+    // Do not silently withdraw an explicitly published file with invalid metadata.
+    const clean = String(raw).replace(/^\uFEFF/, "");
+    const fmText = clean.match(/^---[ \t]*\r?\n([\s\S]*?)(?:^---[ \t]*(?:\r?\n|$)|$)/m)?.[1] || "";
+    if (/^publish:[ \t]*(?:true|['"]true['"]|yes)\b/im.test(fmText)) throw error;
+    warnings.push(key + " 属性无法解析，已排除");
+    return { meta: {} };
+  }
+}
+export function loadPublishedNotes(reader, warnings = []) {
   const published = [];
   const slugOwner = new Map();
   for (const key of [...reader.tracked].sort()) {
     if (!isNoteCandidate(key)) continue;
     const raw = reader.readText(key);
-    const { meta, body } = parseFrontmatter(raw, key);
+    const { meta, body } = readCandidate(raw, key, warnings);
     if (meta.publish !== true || meta.draft === true) continue;
     const date = validateDate(meta.date, key);
     const slug = validateSlug(meta.slug, key);
@@ -306,6 +322,7 @@ export function findUntrackedPublishedNotes(reader) {
  */
 export function backfillMissingMetadata(repoDir, dateDefault = todayShanghai()) {
   const reader = createWorktreeGitReader(repoDir);
+  const warnings = [];
   const allCandidates = [...reader.tracked, ...reader.untracked]
     .filter(isNoteCandidate)
     .sort();
@@ -315,42 +332,51 @@ export function backfillMissingMetadata(repoDir, dateDefault = todayShanghai()) 
     const full = path.join(repoDir, key);
     if (!fs.existsSync(full)) continue;
     const raw = fs.readFileSync(full, "utf8");
-    const { meta, body } = parseFrontmatter(raw, key);
+    const { meta, body } = readCandidate(raw, key, warnings);
     if (meta.publish !== true || meta.draft === true) continue;
     if (meta.slug && /^[a-z0-9][a-z0-9-]*$/.test(String(meta.slug).trim())) {
       takenSlugs.add(String(meta.slug).trim());
     }
-    if (!meta.date || !meta.slug) {
+    if (!String(meta.date ?? "").trim() || !String(meta.slug ?? "").trim()) {
       pending.push({ key, full, raw, meta, body });
     }
   }
+  for (const warning of warnings) console.warn(warning);
   const updated = [];
   for (const item of pending) {
     const eol = item.raw.includes("\r\n") ? "\r\n" : "\n";
     const heading = item.body.match(/^\s*#\s+([^\n]+)/);
     const title = String(item.meta.title || heading?.[1] || path.posix.basename(item.key, ".md")).trim();
-    const extra = [];
-    const date = item.meta.date
+    const extra = new Map();
+    const date = String(item.meta.date ?? "").trim()
       ? validateDate(item.meta.date, item.key)
       : dateDefault;
-    if (!item.meta.date) extra.push(`date: ${date}`);
+    if (!String(item.meta.date ?? "").trim()) extra.set("date", date);
     let slug = item.meta.slug ? String(item.meta.slug).trim() : "";
     if (!slug) {
       slug = generateSlug(item.key, title, takenSlugs);
       takenSlugs.add(slug);
-      extra.push(`slug: ${slug}`);
+      extra.set("slug", slug);
     }
-    const fmMatch = item.raw.match(/^(---[ \t]*\r?\n)([\s\S]*?)(^---[ \t]*(?:\r?\n|$))/m);
-    if (!fmMatch) continue;
-    const inner = fmMatch[2].replace(/\r?\n$/, "");
-    const nextRaw =
-      fmMatch[1] +
-      inner +
-      eol +
-      extra.join(eol) +
-      eol +
-      fmMatch[3] +
-      item.raw.slice(fmMatch[0].length);
+    const fmMatch = item.raw.match(/^(\uFEFF?---[ \t]*\r?\n)([\s\S]*?)(^---[ \t]*(?:\r?\n|$))/m);
+    if (!fmMatch || fmMatch.index !== 0) throw Error("无法安全补全：" + item.key);
+    let inner = fmMatch[2];
+    for (const [field, value] of extra) {
+      if (!Object.hasOwn(item.meta, field)) inner += field + ": " + value + eol;
+      else {
+        const blank = new RegExp("^(" + field + "[ \\t]*:)[ \\t]*(?:null|~|'[ \\t]*'|\"[ \\t]*\")?([ \\t]*#.*)?(?=\\r?$)", "m");
+        if (!blank.test(inner)) throw Error("请手动检查空属性 " + field + "：" + item.key);
+        inner = inner.replace(blank, (_, prefix, comment) =>
+          prefix + " " + value + (comment ? " " + comment.trimStart() : ""));
+      }
+    }
+    const nextRaw = fmMatch[1] + inner + fmMatch[3] + item.raw.slice(fmMatch[0].length);
+    const result = parseFrontmatter(nextRaw, item.key);
+    validateDate(result.meta.date, item.key);
+    validateSlug(result.meta.slug, item.key);
+    if (!fs.lstatSync(item.full).isFile() || fs.readFileSync(item.full, "utf8") !== item.raw) {
+      throw Error("笔记发生变化，取消写入：" + item.key);
+    }
     fs.writeFileSync(item.full, nextRaw, "utf8");
     updated.push({ key: item.key, date, slug });
   }

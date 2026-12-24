@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { outputPath, installOutput } from "./output.mjs";
+import { validateOutput, validatePages } from "./validate.mjs";
 import { esc } from "../web/matching.js";
 import { loadPublishedNotes } from "./content.mjs";
 import { createAssetResolver } from "./assets.mjs";
@@ -27,6 +29,27 @@ function renderHead(config, title, prefix, description) {
     BIO_PLAIN: esc(description),
   });
 }
+function renderHome(config) {
+  return fillTemplate(readTemplate("index.html"), {
+    HEAD: renderHead(config, config.site_title, "", config.bio),
+    AUTHOR: esc(config.author),
+    GRAPH: readTemplate("graph.svg"),
+    SITE_TITLE: esc(config.site_title),
+    BIO_HTML: esc(config.bio),
+    CURRENT_YEAR: String(new Date().getFullYear()),
+    HERO_LINKS_HTML: (config.links || []).map((l) => renderLink(l.url, `${l.label} ↗`)).join(""),
+    ABOUT_HTML: (config.about_sections || [])
+      .map(
+        (sec) =>
+          `<div class="colophon-sec"><h2>${esc(sec.title)}</h2>` +
+          (sec.items
+            ? `<ul>${sec.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`
+            : `<p>${esc(sec.content)}</p>`) +
+          `</div>`,
+      )
+      .join(""),
+  });
+}
 function writeShell(outDir, posts, config) {
   const assetsDir = path.join(outDir, "assets");
   fs.mkdirSync(assetsDir, { recursive: true });
@@ -46,25 +69,7 @@ function writeShell(outDir, posts, config) {
     path.join(assetsDir, "posts.js"),
     `window.BLOG_POSTS_INDEX = ${JSON.stringify(posts).replaceAll("<", "\\u003c")};\n`,
   );
-  const indexHtml = fillTemplate(readTemplate("index.html"), {
-    HEAD: renderHead(config, config.site_title, "", config.bio),
-    AUTHOR: esc(config.author),
-    GRAPH: readTemplate("graph.svg"),
-    SITE_TITLE: esc(config.site_title),
-    BIO_HTML: esc(config.bio),
-    CURRENT_YEAR: String(new Date().getFullYear()),
-    HERO_LINKS_HTML: (config.links || []).map((l) => renderLink(l.url, `${l.label} ↗`)).join(""),
-    ABOUT_HTML: (config.about_sections || [])
-      .map(
-        (sec) =>
-          `<div class="colophon-sec"><h2>${esc(sec.title)}</h2>` +
-          (sec.items
-            ? `<ul>${sec.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`
-            : `<p>${esc(sec.content)}</p>`) +
-          `</div>`,
-      )
-      .join(""),
-  });
+  const indexHtml = renderHome(config);
   fs.writeFileSync(path.join(outDir, "index.html"), indexHtml);
   const base = config.site_url.replace(/\/+$/, "") + "/";
   const items = posts.slice(0, 30).map((p) => {
@@ -99,10 +104,17 @@ function renderArticleHtml(note, prev, next, notes, config) {
   const incoming = notes.filter((other) => other.outbound.has(p)).map((other) => other.post);
   const related = [...new Set([...note.outbound, ...incoming])];
   const g = config.giscus;
-  const comments =
-    note.comments && g?.enabled && g.repo_id && g.category_id
-      ? `<div class="giscus" data-repo="${esc(g.repo)}" data-repo-id="${esc(g.repo_id)}" data-category="${esc(g.category)}" data-category-id="${esc(g.category_id)}" data-term="${esc(note.term)}"></div>`
-      : "";
+  let comments = "";
+  if (note.comments && g?.enabled && g.repo && g.repo_id && g.category_id) {
+    const settings = {
+      repo: g.repo, "repo-id": g.repo_id, category: g.category, "category-id": g.category_id,
+      mapping: g.mapping || "specific", term: note.term, strict: g.strict ?? "0",
+      "reactions-enabled": g.reactions_enabled ?? "1", "input-position": g.input_position || "top",
+      lang: g.lang || "zh-CN", "theme-light": g.theme_light || "light", "theme-dark": g.theme_dark || "dark",
+    };
+    const attrs = Object.entries(settings).map(([key, val]) => `data-${key}="${esc(val)}"`);
+    comments = `<div class="giscus" ${attrs.join(" ")}></div>`;
+  }
   return fillTemplate(readTemplate("reader.html"), {
     HEAD: renderHead(config, `${p.title} · ${config.author}`, "../", p.summary),
     AUTHOR: esc(config.author),
@@ -122,16 +134,29 @@ function renderArticleHtml(note, prev, next, notes, config) {
     NEXT: nav(next, "下一篇 →"),
   });
 }
+// The read-only check runs the same templates as the on-disk build.
+export function checkPageLinks({ config, posts, notes }) {
+  const pages = new Map([["index.html", renderHome(config)]]);
+  notes.forEach((note, i) => pages.set(note.post.url,
+    renderArticleHtml(note, posts[i - 1], posts[i + 1], notes, config)));
+  // Assets are verified against the staging directory after copying.
+  return validatePages(pages, file => file === "rss.xml" || file.startsWith("assets/"));
+}
+
 export async function analyzeSite({
   reader,
   config = loadConfig(),
   patchesDir = path.join(blogRoot, "patches"),
 }) {
   const appliedPatches = await loadAndVerifyPatches(patchesDir, { config });
-  const publishedRecords = loadPublishedNotes(reader);
+  const warnings = [];
+  const publishedRecords = loadPublishedNotes(reader, warnings);
   const assetResolver = createAssetResolver(reader);
   const notes = renderNotes(publishedRecords, config, assetResolver);
   const posts = notes.map((n) => n.post);
+  for (const n of notes) {
+    for (const item of n.diagnostics.hiddenLinks) warnings.push(n.key + " · " + item);
+  }
   if (new Set(posts.map((p) => p.url)).size !== notes.length) {
     throw new Error("生成的文章 URL 发生冲突");
   }
@@ -144,6 +169,8 @@ export async function analyzeSite({
     [...n.diagnostics.unselectedLinks].map((msg) => `${n.post.title}: ${msg}`),
   );
   return {
+    config,
+    warnings,
     appliedPatches,
     notes,
     posts,
@@ -159,6 +186,7 @@ export async function buildSite({
   config = loadConfig(),
   patchesDir = path.join(blogRoot, "patches"),
 }) {
+  outDir = outputPath(outDir);
   const analysis = await analyzeSite({ reader, config, patchesDir });
   const parentDir = path.dirname(outDir);
   fs.mkdirSync(parentDir, { recursive: true });
@@ -189,8 +217,8 @@ export async function buildSite({
       );
       fs.writeFileSync(path.join(stagingDir, note.post.url), html, { flag: "wx" });
     });
-    fs.rmSync(outDir, { recursive: true, force: true });
-    fs.renameSync(stagingDir, outDir);
+    validateOutput(stagingDir);
+    installOutput(stagingDir, outDir);
   } catch (error) {
     fs.rmSync(stagingDir, { recursive: true, force: true });
     throw error;

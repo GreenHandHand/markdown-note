@@ -36,7 +36,7 @@ progress::-webkit-progress-value { background: var(--accent); }
   grid-template-columns: minmax(0, 1fr) 220px;
   gap: 68px;
 }
-aside {
+.reader-toc {
   position: sticky;
   top: 90px;
   max-height: calc(100vh - 120px);
@@ -45,25 +45,27 @@ aside {
   color: var(--ink-meta);
   align-self: start;
 }
-aside li {
+.reader-toc li {
   list-style: none;
   margin: 10px 0;
   line-height: 1.5;
 }
-aside .h3 {
+.reader-toc .h3 {
   padding-left: 14px;
   font-size: 13px;
 }
-aside .h4 { padding-left: 22px; }
-aside .active,
-aside a:hover { color: var(--accent); }
+.reader-toc .h4 { padding-left: 22px; }
+.reader-toc .active,
+.reader-toc a:hover { color: var(--accent); }
 summary {
   cursor: pointer;
   color: var(--ink);
   font-weight: 600;
 }
-.focus aside { display: none; }
-.focus .reading {
+.focus .reader-toc,
+.reader-toc[hidden] { display: none; }
+.focus .reading,
+.reading:has(.reader-toc[hidden]) {
   display: block;
   max-width: 850px;
 }
@@ -344,7 +346,7 @@ article a:hover { text-decoration: underline; }
     padding: 28px 20px 64px;
     gap: 20px;
   }
-  aside {
+  .reader-toc {
     order: -1;
     position: static;
     max-height: 45vh;

@@ -7,11 +7,10 @@ import { fileURLToPath } from "node:url";
 import {
   createWorktreeGitReader,
   createCommitGitReader,
-  createMemoryReader,
   findUntrackedPublishedNotes,
   backfillMissingMetadata,
 } from "./content.mjs";
-import { blogRoot, vaultRoot, loadConfig, analyzeSite, buildSite } from "./site.mjs";
+import { blogRoot, vaultRoot, loadConfig, analyzeSite, checkPageLinks, buildSite } from "./site.mjs";
 const MIME_TYPES = {
   ".css": "text/css; charset=utf-8",
   ".gif": "image/gif",
@@ -55,7 +54,7 @@ export function detectBaselineRef(repoDir, explicitBase = null) {
 export function inspectGitWorkspace(repoDir) {
   const statusRaw = execFileSync(
     "git",
-    ["-C", repoDir, "-c", "core.quotepath=false", "status", "--porcelain"],
+    ["-C", repoDir, "-c", "core.quotepath=false", "--no-optional-locks", "status", "--porcelain"],
     { encoding: "utf8" },
   );
   const dirtyLines = statusRaw
@@ -63,7 +62,7 @@ export function inspectGitWorkspace(repoDir) {
     .map((l) => l.trimEnd())
     .filter(Boolean);
   const branch = git(repoDir, ["symbolic-ref", "--short", "HEAD"], true) || "HEAD";
-  const headSha = git(repoDir, ["rev-parse", "--short", "HEAD"], true) || "";
+  const headSha = git(repoDir, ["rev-parse", "HEAD"], true) || "";
   return {
     branch,
     headSha,
@@ -105,6 +104,8 @@ export function computeReleaseDiff(current, baseline) {
     updated,
     removed,
     changedAssets,
+    siteChanged: !!baseline && JSON.stringify(current.config) !== JSON.stringify(baseline.config),
+    warnings: current.warnings || [],
     brokenRefs: current.brokenRefs || [],
     unselectedLinks: current.unselectedLinks || [],
   };
@@ -115,6 +116,8 @@ export function formatReleaseReport(diff, meta = {}) {
     ? `本次发布（对比基准: ${meta.baselineRef}@${meta.baselineSha.slice(0, 7)}）`
     : "本次发布（首次整站发布）";
   lines.push(header);
+  if (diff.siteChanged) lines.push("站点配置、模板或构建代码有变更");
+  for (const warning of diff.warnings || []) lines.push("  ! " + warning);
   lines.push(`新增 ${diff.added.length} 篇`);
   for (const item of diff.added) lines.push(`  + ${item.title}`);
   lines.push(`更新 ${diff.updated.length} 篇`);
@@ -125,7 +128,8 @@ export function formatReleaseReport(diff, meta = {}) {
   lines.push(`失效引用 ${diff.brokenRefs.length} 处`);
   for (const err of diff.brokenRefs) lines.push(`  ! ${err}`);
   if (diff.unselectedLinks.length) {
-    lines.push(`未收录双链 ${diff.unselectedLinks.length} 处（已自动转为纯文本）`);
+    lines.push(`未收录双链 ${diff.unselectedLinks.length} 处（未链接，裸双链已隐藏）`);
+    for (const item of diff.unselectedLinks) lines.push("  - " + item);
   }
   return lines.join("\n");
 }
@@ -135,14 +139,18 @@ export async function runCheck({
   patchesDir = path.join(blogRoot, "patches"),
   explicitBase = null,
   useHead = false,
+  remoteBaseline = undefined,
 } = {}) {
   const ws = inspectGitWorkspace(repoDir);
   const worktreeReader = createWorktreeGitReader(repoDir);
   const untrackedPublished = findUntrackedPublishedNotes(worktreeReader);
-  const currentReader = useHead ? createCommitGitReader(repoDir, "HEAD") : worktreeReader;
-  const current = await analyzeSite({ reader: currentReader, config, patchesDir });
-  const baselineInfo = detectBaselineRef(repoDir, explicitBase);
-  let baseline = { notes: [], referencedAssets: new Map() };
+  const currentReader = useHead ? createCommitGitReader(repoDir, ws.headSha) : worktreeReader;
+  const currentConfig = useHead && currentReader.tracked.has(".blog/site.config.json")
+    ? JSON.parse(currentReader.readText(".blog/site.config.json")) : config;
+  const current = await analyzeSite({ reader: currentReader, config: currentConfig, patchesDir });
+  const baselineInfo = remoteBaseline === undefined
+    ? detectBaselineRef(repoDir, explicitBase) : remoteBaseline;
+  let baseline = null;
   let isFastForward = true;
   if (baselineInfo) {
     try {
@@ -151,16 +159,26 @@ export async function runCheck({
       isFastForward = false;
     }
     const baseReader = createCommitGitReader(repoDir, baselineInfo.sha);
-    // Baseline may predate `.blog/` or have 0 published notes; analyze gracefully.
-    baseline = await analyzeSite({ reader: baseReader, config, patchesDir }).catch(() => ({
-      notes: [],
-      referencedAssets: new Map(),
-    }));
-  } else {
-    baseline = await analyzeSite({ reader: createMemoryReader({}), config, patchesDir });
+    try {
+      const oldConfig = baseReader.tracked.has(".blog/site.config.json")
+        ? JSON.parse(baseReader.readText(".blog/site.config.json")) : config;
+      baseline = await analyzeSite({ reader: baseReader, config: oldConfig, patchesDir });
+    } catch (error) {
+      // A broken previous deployment must not prevent pushing the fix.
+      current.warnings.push("旧版本无法渲染，按全站发布检查，无法列出撤稿：" + error.message);
+    }
   }
+  const pageErrors = checkPageLinks(current);
   const diff = computeReleaseDiff(current, baseline);
+  diff.brokenRefs = [...diff.brokenRefs, ...pageErrors];
+  if (baselineInfo) {
+    const changes = git(repoDir, ["diff", "--name-only", baselineInfo.sha,
+      ...(useHead ? [ws.headSha] : []), "--", ".blog", ".github/workflows/blog.yml"]);
+    diff.siteChanged ||= !baseline || !!changes || (!useHead &&
+      [...worktreeReader.untracked].some(f => f.startsWith(".blog/") || f === ".github/workflows/blog.yml"));
+  }
   return {
+    pageErrors,
     workspace: ws,
     untrackedPublished,
     baselineInfo,
@@ -181,13 +199,21 @@ export async function runRelease({
   autoYes = false,
   explicitBase = null,
 } = {}) {
-  const backfilled = backfillMissingMetadata(repoDir);
-  if (backfilled.length) {
-    console.log("已为缺少日期或固定链接的文章补全元数据：");
-    for (const item of backfilled) {
-      console.log(`  * ${item.key} (date: ${item.date}, slug: ${item.slug})`);
+  // A preview must never write metadata, fetch refs or push anything.
+  let remoteBaseline;
+  if (!dryRun) {
+    const ws = inspectGitWorkspace(repoDir);
+    if (ws.branch !== "master") throw Error("请先切回 master 后再发布");
+    if (!ws.isClean) throw Error("检测到工作区有尚未提交的修改，请先提交后再执行发布");
+    if (explicitBase) throw Error("--base 仅适用于检查或预演");
+    if (git(repoDir, ["remote"]).split("\n").includes("origin")) {
+      const ref = git(repoDir, ["ls-remote", "--heads", "origin", "refs/heads/blog"]);
+      remoteBaseline = null;
+      if (ref) {
+        git(repoDir, ["fetch", "--no-tags", "origin", "+refs/heads/blog:refs/remotes/origin/blog"]);
+        remoteBaseline = detectBaselineRef(repoDir, "refs/remotes/origin/blog");
+      }
     }
-    console.log("");
   }
   const check = await runCheck({
     repoDir,
@@ -195,6 +221,7 @@ export async function runRelease({
     patchesDir,
     explicitBase,
     useHead: !dryRun,
+    remoteBaseline,
   });
   if (check.workspace.branch !== "master") {
     throw new Error(`当前分支为 ${check.workspace.branch}，请切回唯一写作分支 master 后再发布`);
@@ -225,13 +252,15 @@ export async function runRelease({
   }
   console.log(check.report);
   if (dryRun) return check;
+  if (check.pageErrors.length) throw Error("静态页面校验失败，请先解决报告中的页面错误");
   const hasChanges =
+    check.diff.siteChanged ||
     check.diff.added.length > 0 ||
     check.diff.updated.length > 0 ||
     check.diff.removed.length > 0 ||
     check.diff.changedAssets.length > 0;
   if (!hasChanges && check.baselineInfo) {
-    console.log("\n当前提交与线上 blog 分支内容一致，无需重复发布。");
+    console.log("\n与 blog 分支没有发布差异。若上次部署失败，可运行 npm run redeploy。");
     return check;
   }
   let confirmed = autoYes;
@@ -248,10 +277,14 @@ export async function runRelease({
     console.log("已取消发布。");
     return { ...check, cancelled: true };
   }
+  const ready = inspectGitWorkspace(repoDir);
+  if (!ready.isClean || ready.branch !== "master" || ready.headSha !== check.workspace.headSha) {
+    throw Error("确认期间工作区或提交已变化，请重新检查");
+  }
   console.log("\n正在推送 master 与快进更新 blog 分支...");
-  execFileSync("git", ["-C", repoDir, "push", "origin", "master"], { stdio: "inherit" });
-  execFileSync("git", ["-C", repoDir, "push", "origin", "master:blog"], { stdio: "inherit" });
-  console.log("已推送至 origin/blog，GitHub Actions 将自动完成静态构建与部署。");
+  execFileSync("git", ["-C", repoDir, "push", "origin", ready.headSha + ":refs/heads/master"], { stdio: "inherit" });
+  execFileSync("git", ["-C", repoDir, "push", "origin", ready.headSha + ":refs/heads/blog"], { stdio: "inherit" });
+  console.log("已推送至 origin/blog。部署结果请查看 GitHub Actions，失败后可运行 npm run redeploy。");
   return { ...check, pushed: true };
 }
 export async function startPreviewServer({
@@ -263,7 +296,13 @@ export async function startPreviewServer({
   const analysis = await buildSite({ outDir, reader });
   const rootReal = fs.realpathSync(outDir);
   const server = http.createServer((req, res) => {
-    const rawPath = decodeURIComponent((req.url || "/").split(/[?#]/)[0]);
+    let rawPath;
+    try {
+      rawPath = decodeURIComponent((req.url || "/").split(/[?#]/)[0]);
+    } catch {
+      res.writeHead(400).end("Bad Request");
+      return;
+    }
     const stripped = rawPath.replace(/^\/markdown-note(?=\/|$)/, "") || "/";
     const rel = stripped.endsWith("/") ? `${stripped}index.html` : stripped;
     const candidate = path.resolve(rootReal, "." + rel);
@@ -280,7 +319,7 @@ export async function startPreviewServer({
       "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
       "Cache-Control": "no-cache",
     });
-    fs.createReadStream(candidate).pipe(res);
+    fs.createReadStream(candidate).on("error", () => res.destroy()).pipe(res);
   });
   await new Promise((resolve, reject) => {
     server.once("error", reject);
@@ -293,16 +332,39 @@ export async function startPreviewServer({
 }
 async function cli() {
   const [cmd = "build", ...args] = process.argv.slice(2);
+  if (args.includes("--dry-run") && cmd !== "release") throw Error("--dry-run 仅适用于 release");
   const outIdx = args.indexOf("--out");
   const outDir = outIdx >= 0 ? path.resolve(args[outIdx + 1]) : path.join(blogRoot, "dist");
   const baseIdx = args.indexOf("--base");
   const explicitBase = baseIdx >= 0 ? args[baseIdx + 1] : null;
+  if (cmd === "metadata") {
+    const items = backfillMissingMetadata(vaultRoot);
+    for (const item of items) console.log("已补全", item.key, item.date, item.slug);
+    console.log("共补全", items.length, "篇。请检查并提交后再发布。");
+    return;
+  }
+  if (cmd === "redeploy") {
+    const remote = git(vaultRoot, ["remote", "get-url", "origin"]);
+    const repo = remote.match(/github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/)?.[1];
+    if (!repo) throw Error("请在 GitHub Actions 中重新运行 blog 分支的部署工作流");
+    const url = "https://github.com/" + repo + "/actions/workflows/blog.yml";
+    if (!args.includes("--yes")) {
+      console.log("打开 " + url + "，选择 Run workflow 和 blog 分支。");
+      console.log("也可在已登录 GitHub CLI 的环境运行 npm run redeploy -- --yes");
+      if (process.platform === "darwin") execFileSync("open", [url]);
+      return;
+    }
+    execFileSync("gh", ["workflow", "run", "blog.yml", "--repo", repo, "--ref", "blog"], { stdio: "inherit" });
+    console.log("已请求重新部署现有 blog 分支，请查看 " + url);
+    return;
+  }
   if (cmd === "build") {
     const reader = createWorktreeGitReader(vaultRoot);
     const res = await buildSite({ outDir, reader });
     console.log(
       `构建完成: ${res.posts.length} 篇文章，${res.referencedAssets.size} 个附件 -> ${outDir}`,
     );
+    for (const warning of res.warnings) console.warn(warning);
     if (res.brokenRefs.length) {
       console.log(`发现 ${res.brokenRefs.length} 处失效引用：`);
       for (const msg of res.brokenRefs) console.log(`  ! ${msg}`);
@@ -334,7 +396,7 @@ async function cli() {
     });
     return;
   }
-  throw new Error(`未知命令: ${cmd}（支持 build | preview | check | release）`);
+  throw new Error(`未知命令: ${cmd}（支持 build | preview | check | metadata | release | redeploy）`);
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   cli().catch((err) => {

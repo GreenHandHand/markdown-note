@@ -129,8 +129,11 @@ function findPrecedingBlockOpenIndex(tokens, beforeIndex) {
   return -1;
 }
 export function indexAnchorsAndBlocks(tokens, note, plain) {
+  const stack = [];
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
+    if (t.nesting === 1) stack.push(t);
+    if (t.nesting === -1) stack.pop();
     if (t.type === "footnote_open" && t.meta?.id) {
       const fnAnchor = `^fn-${t.meta.id}`;
       note.anchors.set(fnAnchor, fnAnchor);
@@ -172,7 +175,14 @@ export function indexAnchorsAndBlocks(tokens, note, plain) {
       if (trailing) {
         const blockId = "^" + trailing[1];
         note.anchors.set(blockId, blockId);
-        tokens[i - 1].attrSet("id", blockId);
+        const paragraph = tokens[i - 1];
+        const enclosing = stack.findLast(x => x.type === "callout_open" || x.type === "blockquote_open");
+        const owner = (t.content.includes("\n") && enclosing) ||
+          (paragraph.hidden && stack.findLast(x => x.type === "list_item_open")) || paragraph;
+        if (owner.attrGet("id")) {
+          t.children.unshift(new t.constructor("block_anchor", "span", 0));
+          t.children[0].attrSet("id", blockId);
+        } else owner.attrSet("id", blockId);
         const tail = t.children?.at(-1);
         if (tail?.type === "text") {
           tail.content = tail.content.replace(new RegExp(`\\s*\\^${trailing[1]}\\s*$`), "");
@@ -188,8 +198,13 @@ export function wikilinksPlugin(md, { plain }) {
   md.inline.ruler.before("link", "obsidian_inline", makeInlineObsidianRule(plain));
   md.renderer.rules.aside_note = (tokens, i) =>
     `<span class="aside-note">（${esc(tokens[i].content)}）</span>`;
-  md.renderer.rules.footnote_ref = (tokens, i) => {
+  md.renderer.rules.block_anchor = (tokens, i) => `<span id="${esc(tokens[i].attrGet("id"))}"></span>`;
+  md.renderer.rules.footnote_ref = (tokens, i, _opts, note) => {
     const id = tokens[i].content;
+    if (!note.anchors.has("^fn-" + id)) {
+      note.diagnostics.brokenRefs.add("缺失脚注定义 · " + id);
+      return "";
+    }
     return `<sup class="fn-ref"><a href="#%5Efn-${encodeURIComponent(id)}">[${esc(id)}]</a></sup>`;
   };
   md.renderer.rules.footnote_open = (tokens, i) => {
@@ -205,11 +220,15 @@ export function wikilinksPlugin(md, { plain }) {
       alias?.trim() || basenameNoExt(cleanTarget.split("#")[0]) || cleanTarget.replace(/^#/, "");
     if (
       tokens[i].markup === "!" &&
-      /(?:\.excalidraw(?:\.md)?|\.[a-zA-Z0-9]{2,5})(?:#|$)/i.test(cleanTarget)
+      /(?:\.excalidraw(?:\.md)?|\.(?:png|jpe?g|gif|svg|webp|avif))(?:#|$)/i.test(cleanTarget)
     ) {
       return note.renderImage(cleanTarget, label);
     }
     const href = note.resolveLink(cleanTarget);
-    return href ? `<a href="${esc(href)}">${esc(label)}</a>` : esc(label);
+    if (href) return `<a href="${esc(href)}">${esc(label)}</a>`;
+    if (alias?.trim() || cleanTarget.startsWith("#")) return esc(label);
+    if (Object.hasOwn(note.publicLabels, cleanTarget)) return esc(note.publicLabels[cleanTarget]);
+    note.diagnostics.hiddenLinks.add("未公开双链缺少别名 · " + cleanTarget);
+    return "相关笔记（未公开）";
   };
 }

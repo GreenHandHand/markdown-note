@@ -9,16 +9,15 @@ const normalizeKey = (s) => s.normalize("NFC").toLowerCase().replace(/\.md$/i, "
 export function plain(s) {
   return String(s ?? "")
     .replace(/!\[\[.*?\]\]/g, "")
-    .replace(/\[\[([^\]]+)\]\]/g, (_, v) => basenameNoExt(v.split("|").pop().split("#")[0]))
+    .replace(/\[\[([^\]]+)\]\]/g, (_, v) => v.includes("|") ? v.split("|").at(-1) : "相关笔记")
     .replace(/!?\[([^\]]*)\]\([^)]+\)/g, "$1")
     .replace(/\$([^$\n]+)\$/g, "$1")
     .replace(/[*_~\x60]/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }
-function inlineTokensToPlain(children = []) {
+function inlineTokensToPlain(children = [], note) {
   const parts = [];
-  let skipLink = false;
   for (const child of children) {
     if (child.type === "image" || child.type === "footnote_ref" || child.type === "aside_note") {
       continue;
@@ -27,7 +26,9 @@ function inlineTokensToPlain(children = []) {
       if (child.markup === "!") continue;
       const [target, ...opts] = child.content.split("|");
       const alias = opts.find((s) => !/^(?:inline|center|inilne|\d+(?:x\d+)?)$/.test(s.trim()));
-      parts.push(alias?.trim() || basenameNoExt(target.split("#")[0]) || target.replace(/^#/, ""));
+      if (!alias && !target.startsWith("#") && !note.resolveLink(target)) {
+        parts.push(note.publicLabels[target] || "相关笔记（未公开）");
+      } else parts.push(alias?.trim() || basenameNoExt(target.split("#")[0]) || target.replace(/^#/, ""));
       continue;
     }
     if (child.type === "math_inline") {
@@ -37,7 +38,7 @@ function inlineTokensToPlain(children = []) {
       continue;
     }
     if (child.type === "text" || child.type === "code_inline") {
-      if (!skipLink) parts.push(child.content);
+      parts.push(child.content);
     } else if (child.type === "softbreak" || child.type === "hardbreak") {
       parts.push(" ");
     }
@@ -48,7 +49,7 @@ function inlineTokensToPlain(children = []) {
  * Extract summary strictly from parsed paragraph inline tokens — NEVER from
  * fenced code blocks, indented code blocks, display math blocks, footnotes, or tables.
  */
-function extractSummaryFromTokens(tokens) {
+function extractSummaryFromTokens(tokens, note) {
   let blockDepth = 0;
   let footnoteDepth = 0;
   let tableDepth = 0;
@@ -81,14 +82,21 @@ function extractSummaryFromTokens(tokens) {
       tableDepth === 0 &&
       tokens[i + 1]?.type === "inline"
     ) {
-      const txt = inlineTokensToPlain(tokens[i + 1].children);
+      const txt = inlineTokensToPlain(tokens[i + 1].children, note);
       if (/[\p{L}\p{Script=Han}]/u.test(txt)) {
         if (blockDepth === 0) topParagraphs.push(txt);
         else fallbackParagraphs.push(txt);
       }
     }
   }
-  return (topParagraphs[0] || fallbackParagraphs[0] || "").slice(0, 190);
+  const parts = [];
+  for (const txt of topParagraphs.length ? topParagraphs : fallbackParagraphs) {
+    if (txt.length < 16 && /[：:]$|可以得到$|可得$/.test(txt)) continue;
+    parts.push(txt);
+    if (parts.join(" ").length >= 32) break;
+  }
+  const result = parts.join(" ");
+  return result.length < 14 ? "" : result.slice(0, 190);
 }
 export function createMarkdownEngine() {
   const md = new MarkdownIt({ html: false, linkify: false });
@@ -146,8 +154,9 @@ export function renderNotes(publishedRecords, config, assetResolver) {
     const fm = record.meta;
     let body = record.rawBody;
     const heading = body.match(/^\s*#\s+([^\n]+)/);
-    const title = String(fm.title || heading?.[1] || basenameNoExt(record.key)).trim();
-    if (heading && heading[1].trim() === title) {
+    const headingText = heading?.[1].includes("[[") ? plain(heading[1]) : heading?.[1].trim();
+    const title = String(fm.title || headingText || basenameNoExt(record.key)).trim();
+    if (heading && headingText === title) {
       body = body.slice(heading[0].length);
     }
     const tags = (Array.isArray(fm.tags) ? fm.tags : [fm.tags])
@@ -158,6 +167,7 @@ export function renderNotes(publishedRecords, config, assetResolver) {
     const category = String(
       fm.category || config.categories?.[record.key] || folder || tags[0] || "随笔",
     );
+    const topicIndex = config.topic_order?.[category]?.indexOf(title) ?? -1;
     const featuredIdx = Object.keys(config.featured || {}).indexOf(title);
     const wc = body.match(/[\p{Script=Han}]|[\w]+/gu)?.length || 0;
     return {
@@ -165,13 +175,16 @@ export function renderNotes(publishedRecords, config, assetResolver) {
       slug: record.slug,
       body,
       meta: fm,
+      publicLabels: config.public_labels || {},
       post: {
         slug: record.slug,
         title,
         date: record.date,
         category,
-        summary: String(fm.summary || fm.description || "").trim().slice(0, 190),
+        summary: String(fm.summary || fm.description || config.summaries?.[title] || "").trim().slice(0, 190),
         tags,
+        series: String(fm.series || ""),
+        order: Number.isFinite(fm.order) ? fm.order : (topicIndex >= 0 ? topicIndex + 1 : null),
         word_count: wc,
         read_min: Math.max(1, Math.round(wc / 350)),
         pinned: fm.pinned ?? featuredIdx >= 0,
@@ -188,25 +201,28 @@ export function renderNotes(publishedRecords, config, assetResolver) {
         brokenRefs: new Set(),
         formulaWarnings: new Set(),
         unselectedLinks: new Set(),
+        hiddenLinks: new Set(),
       },
       comments: fm.comments !== false,
       term: String(fm.comment_title || title),
     };
   });
-  // Pass 1: Tokenize, convert callouts, index headings/block IDs, and extract clean summaries
+  // Pass 1: Tokenize, convert callouts and index headings/block IDs.
   for (const note of notes) {
     note.tokens = md.parse(note.body, note);
     applyCalloutsToTokens(note.tokens, md, note);
     indexAnchorsAndBlocks(note.tokens, note, plain);
-    if (!note.post.summary) {
-      note.post.summary = extractSummaryFromTokens(note.tokens);
-    }
   }
   // Pass 2: Resolve links strictly within published notes, resolve git-tracked assets, render HTML
   for (const note of notes) {
     note.resolveLink = createLinkResolver(note, notes);
+    if (!note.post.summary) note.post.summary = extractSummaryFromTokens(note.tokens, note);
     note.renderImage = (target, label) => {
       const res = assetResolver.lookup(note.key, target);
+      if (res.status === "ambiguous") {
+        note.diagnostics.brokenRefs.add("同名附件，请指定路径 · " + res.paths.join(" / "));
+        return esc(label);
+      }
       if (res.status === "untracked") {
         note.diagnostics.brokenRefs.add(`附件尚未加入 Git 跟踪 · ${res.path}`);
         return esc(label);
@@ -220,7 +236,7 @@ export function renderNotes(publishedRecords, config, assetResolver) {
     };
     for (const token of note.tokens) {
       let hideNextClose = false;
-      for (const child of token.children || []) {
+      for (const child of token.children || token.meta?.titleChildren || []) {
         if (child.type === "image") {
           let src = child.attrGet("src") || "";
           try {
@@ -259,12 +275,9 @@ export function renderNotes(publishedRecords, config, assetResolver) {
     note.signature = createHash("sha256")
       .update(
         JSON.stringify([
-          note.post.title,
-          note.post.date,
-          note.post.category,
-          note.post.summary,
-          note.post.pinned,
-          note.post.featured_summary,
+          note.post,
+          note.comments,
+          note.term,
           note.html,
           assetSig,
         ]),

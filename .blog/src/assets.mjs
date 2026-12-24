@@ -19,23 +19,28 @@ function candidatePaths(noteKey, rawTarget) {
     const stem = cleanTarget.replace(/\.excalidraw(?:\.md)?$/i, "");
     const baseStem = path.posix.basename(stem);
     const suffixes = [".excalidraw.svg", ".svg", ".excalidraw.png", ".png"];
-    for (const suffix of suffixes) {
-      if (stem.includes("/")) pushUnique(stem + suffix);
-      if (noteDir !== ".") pushUnique(path.posix.join(noteDir, baseStem + suffix));
-      pushUnique(path.posix.join("97_Excalidraw", baseStem + suffix));
-      pushUnique(path.posix.join("98_Assets", baseStem + suffix));
+    const stems = stem.includes("/") ? [stem, path.posix.join(noteDir, stem)] : [
+      path.posix.join(noteDir, baseStem),
+      path.posix.join("97_Excalidraw", baseStem),
+      path.posix.join("98_Assets", baseStem),
+    ];
+    for (const location of stems) {
+      for (const suffix of suffixes) pushUnique(location + suffix);
     }
     return candidates;
   }
   const ext = path.posix.extname(cleanTarget).slice(1).toLowerCase();
   if (!ALLOWED_EXTS.has(ext)) return [];
   const strippedAssets = cleanTarget.replace(/^(?:98_)?Assets\//i, "");
-  if (cleanTarget.includes("/")) pushUnique(cleanTarget);
-  if (!/^(?:98_)?Assets\//i.test(cleanTarget) && noteDir !== ".") {
-    pushUnique(path.posix.join(noteDir, cleanTarget));
+  if (cleanTarget.includes("/")) {
+    pushUnique(cleanTarget);
+    if (strippedAssets !== cleanTarget) pushUnique(path.posix.join("98_Assets", strippedAssets));
+    else pushUnique(path.posix.join(noteDir, cleanTarget));
+    return candidates;
   }
-  pushUnique(path.posix.join("98_Assets", strippedAssets));
-  pushUnique(path.posix.join("97_Excalidraw", path.posix.basename(cleanTarget)));
+  pushUnique(path.posix.join(noteDir, cleanTarget));
+  pushUnique(path.posix.join("98_Assets", cleanTarget));
+  pushUnique(path.posix.join("97_Excalidraw", cleanTarget));
   return candidates;
 }
 export function createAssetResolver(reader) {
@@ -43,9 +48,20 @@ export function createAssetResolver(reader) {
   const resolvedCache = new Map();
   function lookup(noteKey, rawTarget) {
     const candidates = candidatePaths(noteKey, rawTarget);
-    for (const candidate of candidates) {
+    const matches = candidates.filter(p => reader.resolveTrackedPath(p) || reader.resolveUntrackedPath(p));
+    const first = matches[0];
+    if (first && !reader.resolveUntrackedPath(first) && !rawTarget.includes("/") &&
+        path.posix.dirname(first) !== path.posix.dirname(noteKey) &&
+        matches.some(p => path.posix.dirname(p) !== path.posix.dirname(first))) {
+      return { status: "ambiguous", paths: matches };
+    }
+    for (const candidate of matches) {
       const trackedPath = reader.resolveTrackedPath(candidate);
-      if (!trackedPath) continue;
+      if (!trackedPath) {
+        const pending = reader.resolveUntrackedPath(candidate);
+        if (pending) return { status: "untracked", path: pending };
+        continue;
+      }
       if (resolvedCache.has(trackedPath)) {
         return { status: "ok", asset: resolvedCache.get(trackedPath) };
       }
@@ -66,12 +82,6 @@ export function createAssetResolver(reader) {
       };
       resolvedCache.set(trackedPath, asset);
       return { status: "ok", asset };
-    }
-    for (const candidate of candidates) {
-      const untrackedPath = reader.resolveUntrackedPath(candidate);
-      if (untrackedPath) {
-        return { status: "untracked", path: untrackedPath };
-      }
     }
     return { status: "missing" };
   }

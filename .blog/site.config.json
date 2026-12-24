@@ -1,54 +1,68 @@
 {
-  "site_title": "Jincong 的研究与笔记",
-  "author": "Jincong",
-  "site_url": "https://greenhandhand.github.io/markdown-note",
-  "bio": "关注强化学习、长时程智能体与计算机底层系统，这里整理日常研究与数学、计算机基础学科的定型笔记。",
-  "links": [
-    {
-      "label": "GitHub",
-      "url": "https://github.com/GreenHandHand"
+    "site_title": "Green's Notes",
+    "author": "Green",
+    "site_url": "https://greenhandhand.github.io/markdown-note",
+    "bio": "一个在读研究生。研究大模型，偶尔写些代码，更多时候在试图弄懂自己以为已经懂了的东西。",
+    "links": [
+        {
+            "label": "GitHub",
+            "url": "https://github.com/GreenHandHand"
+        },
+        {
+            "label": "Email",
+            "url": "mailto:781740145@qq.com"
+        }
+    ],
+    "about_sections": [
+        {
+            "title": "关于我",
+            "content": "你好，我是一名计算机相关专业的硕士研究生，目前在北京读书。"
+        },
+        {
+            "title": "关于这个博客",
+            "items": [
+                "我有一个不太好的习惯，常常在理解了一个公式之后，仍然忍不住去想，当初的人是怎么想到它的。",
+                "这里的文章大多写给未来的自己。如果恰好也能帮助到你，那就再好不过了。"
+            ]
+        }
+    ],
+    "giscus": {
+        "enabled": false,
+        "repo": "",
+        "repo_id": "",
+        "category": "Announcements",
+        "category_id": "",
+        "mapping": "specific",
+        "strict": "0",
+        "reactions_enabled": "1",
+        "input_position": "top",
+        "lang": "zh-CN",
+        "theme_light": "noborder_light",
+        "theme_dark": "noborder_dark"
     },
-    {
-      "label": "Email",
-      "url": "mailto:781740145@qq.com"
-    }
-  ],
-  "about_sections": [
-    {
-      "title": "关于",
-      "content": "这里收录我经过整理与推演的定型笔记。草稿与日常记录留在本地 Obsidian 库中沉淀，成体系的章节在定稿后归档至此。"
+    "featured": {
+        "REINFORCE 算法": "环境不可导，策略的梯度从何而来？",
+        "Actor-Critic 算法": "如何在轨迹结束前评价当前动作？",
+        "特征值与特征向量": "线性变换下，哪些向量仍与原向量共线？"
     },
-    {
-      "title": "关注方向",
-      "items": [
-        "强化学习与长时程智能体（Policy Gradient / Actor-Critic / RLHF & DPO / Agentic RL）",
-        "并行计算与深度学习系统（CUDA / Triton / C++ & Rust）",
-        "数学基础与统计推断（线性代数、矩阵分析、概率论与数理统计）",
-        "计算机系统基础（操作系统、计算机组成原理、计算机网络、数据结构与算法）"
-      ]
+    "topic_order": {
+        "强化学习": [
+            "马尔科夫决策过程", "动态规划算法", "时序差分算法", "Dyna-Q 算法",
+            "DQN 算法", "DQN 改进算法", "REINFORCE 算法", "Actor-Critic 算法",
+            "广义优势估计", "GAE", "PPO", "RLHF", "DPO"
+        ]
+    },
+    "summaries": {
+        "矩阵": "从矩阵的运算出发，梳理分块矩阵、逆矩阵、初等变换与秩之间的关系。",
+        "特征值与特征向量": "如何从特征方程求出特征值和特征向量？矩阵经过常见变换后，它们又会怎样变化？",
+        "物理层": "从数据、信号与码元的区别出发，理解信道的传输速率和极限容量。"
+    },
+    "public_labels": {
+        "00_Inbox/机器学习/线性模型#最小二乘法": "最小二乘法",
+        "00_Inbox/机器学习/EM 算法#极大似然估计": "极大似然估计"
+    },
+    "categories": {
+        "00_Inbox/AgenticRL/RLHF.md": "强化学习",
+        "00_Inbox/深度学习/DPO.md": "强化学习"
     }
-  ],
-  "giscus": {
-    "enabled": true,
-    "repo": "",
-    "repo_id": "",
-    "category": "Announcements",
-    "category_id": "",
-    "mapping": "specific",
-    "strict": "0",
-    "reactions_enabled": "1",
-    "input_position": "top",
-    "lang": "zh-CN",
-    "theme_light": "noborder_light",
-    "theme_dark": "noborder_dark"
-  },
-  "featured": {
-    "REINFORCE 算法": "环境不可导时，怎样用采样得到的轨迹直接优化策略？",
-    "Actor-Critic 算法": "不等一局结束，怎样提前评价刚才的动作？",
-    "特征值与特征向量": "矩阵变换下，哪些方向会保持不变？"
-  },
-  "categories": {
-    "00_Inbox/AgenticRL/RLHF.md": "强化学习",
-    "00_Inbox/深度学习/DPO.md": "强化学习"
-  }
 }

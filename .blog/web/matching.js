@@ -25,3 +25,11 @@ export function results(posts, query) {
     .sort((a, b) => b.score - a.score)
     .map((item) => item.post);
 }
+
+export function compareTopicPosts(a, b) {
+  const ao = a.order ?? Infinity;
+  const bo = b.order ?? Infinity;
+  return (a.series || "").localeCompare(b.series || "", "zh-CN") ||
+    (ao === bo ? 0 : ao - bo) ||
+    a.date.localeCompare(b.date) || a.title.localeCompare(b.title, "zh-CN");
+}

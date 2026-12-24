@@ -1,4 +1,4 @@
-import { rank, esc } from "./matching.js";
+import { rank, esc, compareTopicPosts } from "./matching.js";
 const POSTS = window.BLOG_POSTS_INDEX || [];
 const byId = (id) => document.getElementById(id);
 const query = byId("inlineFilterInput");
@@ -196,9 +196,7 @@ function renderTopics() {
   const cats = getCategoryCounts();
   byId("topicsGrid").innerHTML = cats
     .map(([cat, cnt]) => {
-      const items = POSTS.filter((p) => p.category === cat).sort(
-        (a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title, "zh-CN"),
-      );
+      const items = POSTS.filter((p) => p.category === cat).sort(compareTopicPosts);
       return `
       <div>
         <div class="topic-sec-head">
