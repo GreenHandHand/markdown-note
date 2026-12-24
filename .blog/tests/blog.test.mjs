@@ -178,8 +178,9 @@ test("KaTeX display align, inline align, equation refs, pseudocode, and callout 
   const analysis = await analyzeSite({ reader, config: TEST_CONFIG });
   assert.deepEqual(analysis.brokenRefs, []);
   const html = analysis.notes[0].html;
-  // Display align kept native {align} in KaTeX annotation rather than mutating to {aligned}
-  assert.ok(html.includes("\\begin{align}"));
+  // Display align uses {align*} so lines never auto-number unless explicit \tag{...} is present
+  assert.ok(html.includes("\\begin{align*}"));
+  assert.ok(!html.includes('class="eqn-num"'));
   assert.ok(html.includes('id="eq-1"'));
   assert.ok(html.includes('<a class="eq-ref" href="#eq-1">(1)</a>'));
   // Standalone ^acb1a5 attached directly onto <details class="callout" ... id="^acb1a5">

@@ -104,14 +104,26 @@ const hasMermaid = (note) => /<code class="language-mermaid">/i.test(note.html);
 
 function renderArticleHtml(note, prev, next, notes, config) {
   const p = note.post;
-  const catLink = renderLink(
-    `../index.html?cat=${encodeURIComponent(p.category)}#archive`,
-    p.category,
-  );
-  const nav = (item, label) =>
-    item ? renderLink(path.posix.basename(item.url), `${label} · ${item.title}`) : "<span></span>";
+  const catLink =
+    `<a class="meta-cat" href="../index.html?cat=${encodeURIComponent(p.category)}#archive">${esc(p.category)}</a>`;
+  const navCard = (item, kind) => {
+    if (!item) return "<div></div>";
+    const label =
+      kind === "prev"
+        ? `← 上一篇 · ${esc(item.category)}`
+        : `${esc(item.category)} · 下一篇 →`;
+    return (
+      `<a class="blog-pn-link ${kind}" href="${esc(path.posix.basename(item.url))}">` +
+      `<span class="blog-pn-label">${label}</span>` +
+      `<span class="blog-pn-title">${esc(item.title)}</span></a>`
+    );
+  };
   const incoming = notes.filter((other) => other.outbound.has(p)).map((other) => other.post);
   const related = [...new Set([...note.outbound, ...incoming])];
+  const tagsHtml = p.tags?.length
+    ? `<div class="blog-article-tags">${p.tags.map((t) => `<span>#${esc(t)}</span>`).join("")}</div>`
+    : "";
+  const proseClass = ["prose", ...(note.cssClasses || [])].join(" ");
   const g = config.giscus;
   let comments = "";
   if (note.comments && g?.enabled && g.repo && g.repo_id && g.category_id) {
@@ -122,7 +134,7 @@ function renderArticleHtml(note, prev, next, notes, config) {
       lang: g.lang || "zh-CN", "theme-light": g.theme_light || "light", "theme-dark": g.theme_dark || "dark",
     };
     const attrs = Object.entries(settings).map(([key, val]) => `data-${key}="${esc(val)}"`);
-    comments = `<div class="giscus" ${attrs.join(" ")}></div>`;
+    comments = `<section class="blog-comments-section"><div class="blog-comments-header"><span class="blog-comments-title">评论</span></div><div class="giscus" ${attrs.join(" ")}></div></section>`;
   }
   return fillTemplate(readTemplate("reader.html"), {
     HEAD: renderHead(config, `${p.title} · ${config.author}`, "../", p.summary),
@@ -130,20 +142,24 @@ function renderArticleHtml(note, prev, next, notes, config) {
       ? '<script defer src="../assets/mermaid.min.js"></script>'
       : "",
     AUTHOR: esc(config.author),
+    SLUG: esc(p.slug),
     TITLE: esc(p.title),
     CATEGORY: catLink,
     DATE: p.date,
+    WORDS: p.word_count.toLocaleString("en-US"),
     TIME: String(p.read_min),
+    TAGS: tagsHtml,
+    PROSE_CLASS: esc(proseClass),
     BODY: note.html,
     COMMENTS: comments,
     TOC: note.toc
-      .map((h) => `<li class="${h.level}">${renderLink("#" + encodeURIComponent(h.id), h.text)}</li>`)
+      .map((h) => `<li class="toc-item ${h.level}">${renderLink("#" + encodeURIComponent(h.id), h.text)}</li>`)
       .join(""),
     RELATED: related.length
-      ? `<section class="related"><h3>关联笔记</h3>${related.map((o) => renderLink(path.posix.basename(o.url), o.title)).join("")}</section>`
+      ? `<section class="related"><h3>关联笔记</h3><div class="related-links">${related.map((o) => renderLink(path.posix.basename(o.url), o.title)).join("")}</div></section>`
       : "",
-    PREV: nav(prev, "← 上一篇"),
-    NEXT: nav(next, "下一篇 →"),
+    PREV: navCard(prev, "prev"),
+    NEXT: navCard(next, "next"),
   });
 }
 // The read-only check runs the same templates as the on-disk build.

@@ -7,12 +7,15 @@ function renderKatexExpr(rawExpr, displayMode, note) {
     const id = ref[1].trim();
     return `<a class="eq-ref" href="#eq-${encodeURIComponent(id)}">(${esc(id)})</a>`;
   }
-  const tags = [...trimmed.matchAll(/\\tag\{([^}]+)\}/g)].map(m => m[1].trim());
-  // KaTeX 0.16.45 natively supports displayMode {align} / {align*}.
-  // Only normalize {align} -> {aligned} inside inline $...$ (Obsidian/MathJax extension).
+  const tags = [...trimmed.matchAll(/\\tag\*?\{([^}]+)\}/g)].map((m) => m[1].trim());
+  // Match Obsidian's MathJax `tags: 'none'` semantics:
+  // - In display mode, {align}/{gather}/{equation} never auto-number lines unless explicit \tag{...} is used.
+  // - In inline mode ($...$), normalize {align*}/{gather*} to math-mode {aligned}/{gathered}.
   const expr = displayMode
-    ? trimmed
-    : trimmed.replace(/\\(begin|end)\{align\*?\}/g, "\\$1{aligned}");
+    ? trimmed.replace(/\\(begin|end)\{(align|gather|equation|alignat)\}/g, "\\$1{$2*}")
+    : trimmed
+        .replace(/\\(begin|end)\{align\*?\}/g, "\\$1{aligned}")
+        .replace(/\\(begin|end)\{gather\*?\}/g, "\\$1{gathered}");
   try {
     const html = katex.renderToString(expr, {
       displayMode,

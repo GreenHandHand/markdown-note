@@ -4,7 +4,7 @@ const byId = (id) => document.getElementById(id);
 const query = byId("inlineFilterInput");
 let state = {};
 let sortMode = localStorage.getItem("blog_sort_mode") || "newest";
-let compact = localStorage.getItem("blog_compact_mode") !== "0";
+let compact = localStorage.getItem("blog_compact_mode") === "1";
 /* 1. Theme & Font Sync */
 function syncThemeIcons() {
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
@@ -169,6 +169,8 @@ function renderStream() {
     return b.date.localeCompare(a.date) || a.title.localeCompare(b.title, "zh-CN");
   });
   const container = byId("entriesContainer");
+  const followerEl = byId("rowFollower");
+  if (followerEl) followerEl.style.opacity = "0";
   if (!list.length) {
     container.innerHTML = `<div class="empty-hint">暂无匹配文章</div>`;
     return;
@@ -190,6 +192,19 @@ function renderStream() {
     `;
     })
     .join("");
+  if (followerEl) {
+    const stage = byId("entriesStage");
+    stage.querySelectorAll(".entry-row").forEach((row) => {
+      row.addEventListener("mouseenter", () => {
+        followerEl.style.height = `${row.offsetHeight}px`;
+        followerEl.style.transform = `translateY(${row.offsetTop}px)`;
+        followerEl.style.opacity = "1";
+      });
+    });
+    stage.onmouseleave = () => {
+      followerEl.style.opacity = "0";
+    };
+  }
 }
 /* Topics index */
 function renderTopics() {
@@ -321,6 +336,8 @@ document.addEventListener("keydown", (e) => {
 });
 function setDensity(value) {
   compact = value;
+  const followerEl = byId("rowFollower");
+  if (followerEl) followerEl.style.opacity = "0";
   byId("entriesStage").classList.toggle("compact", compact);
   for (const [id, active] of [
     ["btnCompactView", compact],

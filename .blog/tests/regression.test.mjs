@@ -189,11 +189,12 @@ test("inline footnotes support nested wikilinks and math while hiding private ba
   const reader = createMemoryReader({
     "secret.md": "---\npublish: false\n---\n私密草稿",
     "target.md": "---\npublish: true\ndate: 2026-12-20\nslug: target\n---\n# 目标文章\n\n## 核心定理\n\n充分展开的目标正文说明。",
-    "demo.md": article("正文结论^[参见 [[target#核心定理|核心定理证明]]、[[secret]] 与公式 $a_1 + b_1$]。"),
+    "demo.md": article("正文==重点==与 P<sub>1</sub> 结论^[参见 [[target#核心定理|核心定理证明]]、[[secret]] 与公式 $a_1 + b_1$]。"),
   });
   const res = await buildSite({ reader, outDir });
   const html = fs.readFileSync(path.join(outDir, "posts/post.html"), "utf8");
-  assert.match(html, /<span class="aside-note">（参见 <a href="target\.html#%E6%A0%B8%E5%BF%83%E5%AE%9A%E7%90%86">核心定理证明<\/a>、<a href="\.\.\/unpublished\.html" class="unpublished" title="暂未发布">相关笔记<\/a> 与公式 <span class="katex">/);
+  assert.match(html, /<mark>重点<\/mark>与 P<sub>1<\/sub> 结论<sup class="fn-ref" id="fnref-inline-1"><a href="#%5Efn-inline-1">\[1\]<\/a><\/sup>/);
+  assert.match(html, /<aside class="footnote-item" id="\^fn-inline-1"><span class="footnote-label">\[1\]<\/span><div class="footnote-body"><p>参见 <a href="target\.html#%E6%A0%B8%E5%BF%83%E5%AE%9A%E7%90%86">核心定理证明<\/a>、<a href="\.\.\/unpublished\.html" class="unpublished" title="暂未发布">相关笔记<\/a> 与公式 <span class="katex">/);
   assert.doesNotMatch(html, /secret|\[\[/);
   assert.doesNotMatch(res.posts.find(p => p.slug === "post").summary, /核心定理证明|secret/);
 });

@@ -185,15 +185,49 @@ function obsidianInlineRule(state, silent) {
   const inlineFoot = matchInlineFootnote(text);
   if (inlineFoot) {
     if (!silent) {
-      state.push("aside_note_open", "span", 1);
-      const savedMax = state.posMax;
-      state.pos = from + 2;
-      state.posMax = from + inlineFoot.length - 1;
-      state.md.inline.tokenize(state);
-      state.posMax = savedMax;
-      state.push("aside_note_close", "span", -1);
+      const note = state.env;
+      note.inlineFootnotes = note.inlineFootnotes || [];
+      const idx = note.inlineFootnotes.length + 1;
+      const id = `inline-${idx}`;
+      const innerSrc = state.src.slice(from + 2, from + inlineFoot.length - 1);
+      note.inlineFootnotes.push({ id, innerSrc });
+      const token = state.push("footnote_ref", "sup", 0);
+      token.content = id;
+      token.meta = { isInline: true };
     }
     state.pos = from + inlineFoot.length;
+    return true;
+  }
+  // 1b. Obsidian ==highlight==
+  if (text.startsWith("==") && !text.startsWith("===") && text[2] && !/\s/.test(text[2])) {
+    const endEq = text.indexOf("==", 2);
+    if (endEq > 2 && !text.slice(2, endEq).includes("\n") && !/\s/.test(text[endEq - 1])) {
+      if (!silent) {
+        state.push("mark_open", "mark", 1);
+        const savedMax = state.posMax;
+        state.pos = from + 2;
+        state.posMax = from + endEq;
+        state.md.inline.tokenize(state);
+        state.posMax = savedMax;
+        state.push("mark_close", "mark", -1);
+      }
+      state.pos = from + endEq + 2;
+      return true;
+    }
+  }
+  // 1c. Safe inline HTML tags used in Obsidian notes (<sub>, <sup>, <br>, <u>, <mark>, <kbd>, <font color>)
+  const safeHtml = text.match(
+    /^<(?:\/?(br)\s*\/?|(\/?)(sub|sup|u|mark|kbd|small|ins|del)|font\s+color=["'](#[0-9a-fA-F]{3,8}|[a-zA-Z]{2,20})["']|(\/font))\s*>/i,
+  );
+  if (safeHtml) {
+    if (!silent) {
+      const tok = state.push("safe_html", "", 0);
+      if (safeHtml[1]) tok.content = "<br>";
+      else if (safeHtml[3]) tok.content = `<${safeHtml[2]}${safeHtml[3].toLowerCase()}>`;
+      else if (safeHtml[4]) tok.content = `<span style="color:${esc(safeHtml[4])}">`;
+      else if (safeHtml[5]) tok.content = "</span>";
+    }
+    state.pos += safeHtml[0].length;
     return true;
   }
   // 2. Footnote reference [^id]
@@ -261,12 +295,57 @@ function findPrecedingBlockOpenIndex(tokens, beforeIndex) {
   return -1;
 }
 
-export function indexAnchorsAndBlocks(tokens, note, renderHeadingPlain) {
+const RESERVED_DOM_IDS = new Set([
+  "openSearchBtn",
+  "preferences",
+  "theme",
+  "fonts",
+  "noteIconSun",
+  "noteIconMoon",
+  "graphContainer",
+  "graphCanvas",
+  "graphGlobalBtn",
+  "graphExpandBtn",
+  "tocHeader",
+  "spineTelemetry",
+  "tocList",
+  "blog-back-top",
+  "zoom",
+  "zoomCap",
+  "blog-comments",
+  "giscus-slot",
+]);
+
+export function indexAnchorsAndBlocks(tokens, note, renderHeadingPlain, md = null) {
+  // Append collected inline footnotes ^[... ] as bottom footnote items (Obsidian style)
+  if (md && note.inlineFootnotes?.length) {
+    for (const item of note.inlineFootnotes) {
+      const openTok = new tokens[0].constructor("footnote_open", "aside", 1);
+      openTok.meta = { id: item.id, isInline: true };
+      const innerTokens = md.parse(item.innerSrc, note);
+      const closeTok = new tokens[0].constructor("footnote_close", "aside", -1);
+      tokens.push(openTok, ...innerTokens, closeTok);
+    }
+  }
+
+  // Assign sequential [1], [2], ... numbers in order of first reference (or definition fallback)
+  note.footnoteNumbers = new Map();
+  let fnSeq = 0;
+  const assignFnNum = (id) => {
+    if (!note.footnoteNumbers.has(id)) note.footnoteNumbers.set(id, ++fnSeq);
+    return note.footnoteNumbers.get(id);
+  };
+
   const stack = [];
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
     if (t.nesting === 1) stack.push(t);
     if (t.nesting === -1) stack.pop();
+    if (t.type === "inline" && t.children) {
+      for (const ch of t.children) {
+        if (ch.type === "footnote_ref") assignFnNum(ch.content);
+      }
+    }
     if (t.type === "footnote_open" && t.meta?.id) {
       let fnAnchor = `^fn-${t.meta.id}`;
       if (note.anchors.has(fnAnchor)) {
@@ -274,6 +353,7 @@ export function indexAnchorsAndBlocks(tokens, note, renderHeadingPlain) {
         while (note.anchors.has(fnAnchor)) fnAnchor += "-2";
       }
       t.meta.anchorId = fnAnchor;
+      t.meta.number = assignFnNum(t.meta.id);
       note.anchors.set(fnAnchor, fnAnchor);
     }
     if (t.type === "math_block" && t.meta?.blockId) {
@@ -283,7 +363,7 @@ export function indexAnchorsAndBlocks(tokens, note, renderHeadingPlain) {
     if (t.type === "heading_open") {
       const text = renderHeadingPlain(tokens[i + 1]?.content || "", note);
       let id = text.replace(/\s+/g, "-") || "section";
-      while (note.anchors.has(id)) id += "-2";
+      while (note.anchors.has(id) || RESERVED_DOM_IDS.has(id)) id += "-2";
       t.attrSet("id", id);
       note.anchors.set(id, id);
       if (!note.anchors.has(text)) note.anchors.set(text, id);
@@ -339,8 +419,9 @@ export function wikilinksPlugin(md) {
     alt: ["paragraph", "reference"],
   });
   md.inline.ruler.before("link", "obsidian_inline", obsidianInlineRule);
-  md.renderer.rules.aside_note_open = () => `<span class="aside-note">（`;
-  md.renderer.rules.aside_note_close = () => `）</span>`;
+  md.renderer.rules.mark_open = () => "<mark>";
+  md.renderer.rules.mark_close = () => "</mark>";
+  md.renderer.rules.safe_html = (tokens, i) => tokens[i].content;
   md.renderer.rules.block_anchor = (tokens, i) => `<span id="${esc(tokens[i].attrGet("id"))}"></span>`;
   md.renderer.rules.footnote_ref = (tokens, i, _opts, note) => {
     const id = tokens[i].content;
@@ -348,14 +429,40 @@ export function wikilinksPlugin(md) {
       note.diagnostics.brokenRefs.add("缺失脚注定义 · " + id);
       return "";
     }
-    return `<sup class="fn-ref"><a href="#%5Efn-${encodeURIComponent(id)}">[${esc(id)}]</a></sup>`;
+    const num = note.footnoteNumbers?.get(id) || id;
+    note.seenFnRefs = note.seenFnRefs || new Set();
+    let refAttr = "";
+    if (!note.seenFnRefs.has(id)) {
+      note.seenFnRefs.add(id);
+      refAttr = ` id="fnref-${esc(id)}"`;
+    }
+    return `<sup class="fn-ref"${refAttr}><a href="#%5Efn-${encodeURIComponent(id)}">[${esc(num)}]</a></sup>`;
   };
-  md.renderer.rules.footnote_open = (tokens, i) => {
+  md.renderer.rules.footnote_open = (tokens, i, _opts, note) => {
     const id = tokens[i].meta.id;
     const anchorId = tokens[i].meta.anchorId || `^fn-${id}`;
-    return `<aside class="footnote-item" id="${esc(anchorId)}"><span class="footnote-label">注 ${esc(id)}</span><div class="footnote-body">`;
+    const num = tokens[i].meta.number || note.footnoteNumbers?.get(id) || id;
+    note.renderedFnBackrefs = note.renderedFnBackrefs || new Set();
+    tokens[i].meta.hasBackref = note.seenFnRefs?.has(id) && !note.renderedFnBackrefs.has(id);
+    if (tokens[i].meta.hasBackref) note.renderedFnBackrefs.add(id);
+    return `<aside class="footnote-item" id="${esc(anchorId)}"><span class="footnote-label">[${esc(num)}]</span><div class="footnote-body">`;
   };
-  md.renderer.rules.footnote_close = () => `</div></aside>\n`;
+  md.renderer.rules.footnote_close = (tokens, i) => {
+    // Find matching footnote_open to check backref
+    let id = "";
+    let hasBackref = false;
+    for (let j = i - 1; j >= 0; j--) {
+      if (tokens[j].type === "footnote_open") {
+        id = tokens[j].meta?.id || "";
+        hasBackref = Boolean(tokens[j].meta?.hasBackref);
+        break;
+      }
+    }
+    const backref = hasBackref
+      ? ` <a class="footnote-backref" href="#fnref-${esc(id)}" aria-label="返回正文">↩︎</a>`
+      : "";
+    return `${backref}</div></aside>\n`;
+  };
   md.renderer.rules.wiki = (tokens, i, _opts, note) => {
     const [target, ...options] = splitWikiParts(tokens[i].content);
     const alias = options.find((s) => !/^(?:inline|center|inilne|\d+(?:x\d+)?)$/.test(s.trim()));

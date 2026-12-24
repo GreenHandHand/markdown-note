@@ -231,6 +231,10 @@ export function renderNotes(publishedRecords, config, assetResolver) {
     const tags = (Array.isArray(fm.tags) ? fm.tags : [fm.tags])
       .filter(Boolean)
       .map((t) => String(t).replace(/^#/, ""));
+    const rawClasses = fm.cssclasses ?? fm.cssclass ?? [];
+    const cssClasses = (Array.isArray(rawClasses) ? rawClasses : String(rawClasses).split(/\s+/))
+      .map((c) => String(c).trim())
+      .filter((c) => /^[a-zA-Z0-9_-]+$/.test(c));
     const parts = record.key.split("/");
     const folder = parts.length > 2 && /^\d+_/.test(parts[0]) ? parts[1] : parts.at(-2);
     const category = String(
@@ -244,6 +248,7 @@ export function renderNotes(publishedRecords, config, assetResolver) {
       slug: record.slug,
       body,
       meta: fm,
+      cssClasses,
       publicLabels,
       post: {
         slug: record.slug,
@@ -260,6 +265,7 @@ export function renderNotes(publishedRecords, config, assetResolver) {
         pinned_rank: fm.pinned_rank ?? (featuredIdx < 0 ? 999 : featuredIdx),
         featured_summary: String(fm.featured_summary || config.featured?.[title] || ""),
         headings: [],
+        links: [],
         url: `posts/${record.slug}.html`,
       },
       toc: [],
@@ -289,7 +295,7 @@ export function renderNotes(publishedRecords, config, assetResolver) {
     note.findTargetNote = (rawTarget) => findPublishedTarget(note, notes, rawTarget.split("#")[0]);
     note.tokens = md.parse(note.body, note);
     applyCalloutsToTokens(note.tokens, md, note);
-    indexAnchorsAndBlocks(note.tokens, note, renderHeadingPlain);
+    indexAnchorsAndBlocks(note.tokens, note, renderHeadingPlain, md);
   }
 
   // Pass 2: Resolve links strictly within published notes, resolve git-tracked assets, render HTML
@@ -354,6 +360,7 @@ export function renderNotes(publishedRecords, config, assetResolver) {
         return `<span class="eq-ref-missing">(${labelHtml})</span>`;
       },
     );
+    note.post.links = [...note.outbound].map((p) => p.slug).sort();
     const assetSig = [...note.referencedAssets.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([k, h]) => `${k}:${h}`)
