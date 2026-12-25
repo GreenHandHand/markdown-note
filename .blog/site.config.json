@@ -55,10 +55,10 @@
     ],
     "giscus": {
         "enabled": true,
-        "repo": "",
-        "repo_id": "",
+        "repo": "GreenHandHand/markdown-note",
+        "repo_id": "R_kgDOJ1-2ww",
         "category": "Announcements",
-        "category_id": "",
+        "category_id": "DIC_kwDOJ1-2w84DORP5",
         "mapping": "specific",
         "strict": "0",
         "reactions_enabled": "1",
