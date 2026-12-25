@@ -4,6 +4,7 @@ tags:
 aliases:
   - GAE
   - 广义优势估计
+publish: true
 ---
 
 # 广义优势估计
