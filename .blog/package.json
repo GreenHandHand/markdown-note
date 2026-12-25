@@ -11,6 +11,7 @@
     "preview": "node src/build.mjs preview",
     "check": "node src/build.mjs check",
     "metadata": "node src/build.mjs metadata",
+    "setup-giscus": "node src/build.mjs setup-giscus",
     "redeploy": "node src/build.mjs redeploy",
     "release": "node src/build.mjs release",
     "test": "node --test tests/*.test.mjs"

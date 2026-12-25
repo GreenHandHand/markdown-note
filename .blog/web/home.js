@@ -5,6 +5,42 @@ const query = byId("inlineFilterInput");
 let state = {};
 let sortMode = localStorage.getItem("blog_sort_mode") || "newest";
 let compact = localStorage.getItem("blog_compact_mode") === "1";
+
+/* Subtle Catppuccin Multi-Hue Mapping per Topic */
+const TOPIC_HUE_PRESETS = {
+  ALL: "var(--ctp-blue)",
+  强化学习: "var(--ctp-blue)",
+  深度学习: "var(--ctp-mauve)",
+  Agent: "var(--ctp-pink)",
+  线性代数: "var(--ctp-sapphire)",
+  矩阵分析: "var(--ctp-teal)",
+  概率论与数理统计: "var(--ctp-green)",
+  机器学习: "var(--ctp-mauve)",
+  Rust: "var(--ctp-peach)",
+  并行编程原理: "var(--ctp-yellow)",
+  数据结构与算法: "var(--ctp-green)",
+  操作系统: "var(--ctp-lavender)",
+  计算机组成原理: "var(--ctp-maroon)",
+  计算机网络: "var(--ctp-sapphire)",
+  计算机图形学: "var(--ctp-pink)",
+};
+const FALLBACK_HUES = [
+  "var(--ctp-blue)",
+  "var(--ctp-mauve)",
+  "var(--ctp-sapphire)",
+  "var(--ctp-teal)",
+  "var(--ctp-peach)",
+  "var(--ctp-green)",
+  "var(--ctp-lavender)",
+  "var(--ctp-pink)",
+];
+function topicHue(cat) {
+  if (!cat || Object.hasOwn(TOPIC_HUE_PRESETS, cat)) return TOPIC_HUE_PRESETS[cat || "ALL"];
+  let h = 0;
+  for (const ch of String(cat)) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return FALLBACK_HUES[h % FALLBACK_HUES.length];
+}
+
 /* 1. Theme & Font Sync */
 function syncThemeIcons() {
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
@@ -89,11 +125,12 @@ function renderFeatured() {
   wrap.innerHTML = pinned
     .map((p, idx) => {
       const num = String(idx + 1).padStart(2, "0");
+      const hue = topicHue(p.category);
       return `
-      <a class="feat-col" href="${esc(p.url)}">
+      <a class="feat-col" href="${esc(p.url)}" style="--topic-hue:${hue}">
         <div class="feat-kicker">
           <span class="feat-num tabular">${num}</span>
-          <span>${esc(p.category)}</span>
+          <span class="feat-cat">${esc(p.category)}</span>
         </div>
         <h3 class="feat-title">${esc(p.title)}</h3>
         <p class="feat-summary">${esc(p.featured_summary || p.summary)}</p>
@@ -102,7 +139,7 @@ function renderFeatured() {
     })
     .join("");
 }
-/* 4. Topic Sidebar Rail with Sliding Active Dot */
+/* 4. Topic Sidebar Rail with Multi-Hue Sliding Active Dot */
 function getCategoryCounts() {
   const map = new Map();
   POSTS.forEach((p) => map.set(p.category, (map.get(p.category) || 0) + 1));
@@ -113,19 +150,22 @@ function syncRailDot() {
   const dot = byId("railDot");
   const activeBtn = rail.querySelector(".rail-item.active");
   if (!activeBtn || !dot) return;
-  const centerOffset = activeBtn.offsetTop + activeBtn.offsetHeight / 2 - 2.5;
+  const centerOffset = activeBtn.offsetTop + activeBtn.offsetHeight / 2 - 2.75;
+  const hue = topicHue(activeBtn.dataset.cat);
   dot.style.transform = `translateY(${centerOffset}px)`;
+  dot.style.background = hue;
+  dot.style.setProperty("--rail-hue", hue);
 }
 function renderRail() {
   const rail = byId("categoryRail");
   const cats = getCategoryCounts();
   const itemsHtml = [
-    `<button class="rail-item ${state.category === "ALL" ? "active" : ""}" data-cat="ALL"><span>全部</span><span class="rail-cnt tabular">${POSTS.length}</span></button>`,
+    `<button class="rail-item ${state.category === "ALL" ? "active" : ""}" data-cat="ALL" style="--topic-hue:${topicHue("ALL")}"><span>全部</span><span class="rail-cnt tabular">${POSTS.length}</span></button>`,
   ]
     .concat(
       cats.map(
         ([cat, cnt]) =>
-          `<button class="rail-item ${state.category === cat ? "active" : ""}" data-cat="${esc(cat)}"><span>${esc(cat)}</span><span class="rail-cnt tabular">${cnt}</span></button>`,
+          `<button class="rail-item ${state.category === cat ? "active" : ""}" data-cat="${esc(cat)}" style="--topic-hue:${topicHue(cat)}"><span>${esc(cat)}</span><span class="rail-cnt tabular">${cnt}</span></button>`,
       ),
     )
     .join("");
@@ -179,8 +219,9 @@ function renderStream() {
   container.innerHTML = list
     .map((p) => {
       const dateLabel = multiYears ? p.date.slice(2) : p.date.slice(5);
+      const hue = topicHue(p.category);
       return `
-      <a class="entry-row" href="${esc(p.url)}">
+      <a class="entry-row" href="${esc(p.url)}" data-hue="${hue}" style="--topic-hue:${hue}">
         <span class="entry-date tabular">${esc(dateLabel)}</span>
         <div class="entry-main">
           <h3 class="entry-title">${esc(p.title)}</h3>
@@ -196,6 +237,7 @@ function renderStream() {
     const stage = byId("entriesStage");
     stage.querySelectorAll(".entry-row").forEach((row) => {
       row.addEventListener("mouseenter", () => {
+        followerEl.style.setProperty("--follower-hue", row.dataset.hue || "var(--ctp-lavender)");
         followerEl.style.height = `${row.offsetHeight}px`;
         followerEl.style.transform = `translateY(${row.offsetTop}px)`;
         followerEl.style.opacity = "1";
@@ -212,8 +254,9 @@ function renderTopics() {
   byId("topicsGrid").innerHTML = cats
     .map(([cat, cnt]) => {
       const items = POSTS.filter((p) => p.category === cat).sort(compareTopicPosts);
+      const hue = topicHue(cat);
       return `
-      <div>
+      <div class="topic-sec" style="--topic-hue:${hue}">
         <div class="topic-sec-head">
           <a class="topic-sec-name" href="?cat=${encodeURIComponent(cat)}#archive">${esc(cat)}</a>
           <span class="topic-sec-cnt tabular">${cnt} 篇</span>

@@ -29,9 +29,9 @@ export function publicMetadata(meta, notes, files, config) {
   for (const { exportRel, post } of notes) {
     const w = meta.webpages[exportRel];
     webpages[exportRel] = {
-      title: post.title, description: post.summary, exportPath: exportRel,
+      title: post.title, icon: "", description: post.summary, exportPath: exportRel,
       type: w.type, pathToRoot: w.pathToRoot, showInTree: w.showInTree,
-      treeOrder: w.treeOrder, inlineTags: [], frontmatterTags: post.tags, aliases: [],
+      treeOrder: w.treeOrder, headers: [], inlineTags: [], frontmatterTags: post.tags, aliases: [],
       links: (w.links || []).filter(keep), backlinks: (w.backlinks || []).filter(keep),
       attachments: (w.attachments || []).filter(keep),
     };

@@ -46,39 +46,42 @@
     <line x1="384" y1="48" x2="408" y2="68" stroke-opacity="0.30" />
     <line x1="378" y1="92" x2="408" y2="68" stroke-opacity="0.26" />
   </g>
-  <g fill="var(--constellation-hub)">
-    <circle cx="78" cy="54" r="7.5" fill-opacity="0.11" />
-    <circle cx="204" cy="84" r="9.5" fill-opacity="0.12" />
-    <circle cx="218" cy="126" r="8" fill-opacity="0.11" />
-    <circle cx="384" cy="48" r="7.5" fill-opacity="0.10" />
+  <!-- Multi-hue Catppuccin Hub Halos -->
+  <g>
+    <circle cx="78" cy="54" r="8" fill="var(--ctp-blue)" fill-opacity="0.14" />
+    <circle cx="204" cy="84" r="10" fill="var(--ctp-mauve)" fill-opacity="0.14" />
+    <circle cx="218" cy="126" r="8.5" fill="var(--ctp-sapphire)" fill-opacity="0.14" />
+    <circle cx="384" cy="48" r="8" fill="var(--ctp-teal)" fill-opacity="0.14" />
   </g>
-  <g fill="var(--constellation-node)">
-    <circle cx="18" cy="74" r="2.1" fill-opacity="0.55" />
-    <circle cx="42" cy="48" r="2.5" fill-opacity="0.68" />
-    <circle cx="66" cy="26" r="2.0" fill-opacity="0.55" />
-    <circle cx="48" cy="86" r="2.6" fill-opacity="0.65" />
-    <circle cx="104" cy="34" r="1.9" fill-opacity="0.50" />
-    <circle cx="84" cy="102" r="2.1" fill-opacity="0.56" />
-    <circle cx="152" cy="78" r="2.7" fill-opacity="0.68" />
-    <circle cx="176" cy="52" r="2.4" fill-opacity="0.64" />
-    <circle cx="212" cy="42" r="2.2" fill-opacity="0.60" />
-    <circle cx="168" cy="114" r="2.3" fill-opacity="0.60" />
-    <circle cx="192" cy="142" r="1.7" fill-opacity="0.45" />
-    <circle cx="248" cy="62" r="2.8" fill-opacity="0.70" />
-    <circle cx="256" cy="104" r="2.6" fill-opacity="0.66" />
-    <circle cx="282" cy="78" r="2.1" fill-opacity="0.56" />
-    <circle cx="278" cy="128" r="1.8" fill-opacity="0.46" />
-    <circle cx="334" cy="38" r="2.5" fill-opacity="0.65" />
-    <circle cx="366" cy="24" r="2.0" fill-opacity="0.55" />
-    <circle cx="348" cy="70" r="2.6" fill-opacity="0.68" />
-    <circle cx="404" cy="32" r="1.8" fill-opacity="0.48" />
-    <circle cx="378" cy="92" r="2.0" fill-opacity="0.52" />
-    <circle cx="408" cy="68" r="2.1" fill-opacity="0.52" />
+  <!-- Cluster Satellite Nodes -->
+  <g>
+    <circle cx="18" cy="74" r="2.1" fill="var(--ctp-lavender)" fill-opacity="0.58" />
+    <circle cx="42" cy="48" r="2.5" fill="var(--ctp-blue)" fill-opacity="0.72" />
+    <circle cx="66" cy="26" r="2.0" fill="var(--ctp-sapphire)" fill-opacity="0.60" />
+    <circle cx="48" cy="86" r="2.6" fill="var(--ctp-lavender)" fill-opacity="0.66" />
+    <circle cx="104" cy="34" r="1.9" fill="var(--ctp-teal)" fill-opacity="0.56" />
+    <circle cx="84" cy="102" r="2.1" fill="var(--ctp-mauve)" fill-opacity="0.58" />
+    <circle cx="152" cy="78" r="2.7" fill="var(--ctp-lavender)" fill-opacity="0.72" />
+    <circle cx="176" cy="52" r="2.4" fill="var(--ctp-mauve)" fill-opacity="0.66" />
+    <circle cx="212" cy="42" r="2.2" fill="var(--ctp-peach)" fill-opacity="0.64" />
+    <circle cx="168" cy="114" r="2.3" fill="var(--ctp-sapphire)" fill-opacity="0.64" />
+    <circle cx="192" cy="142" r="1.7" fill="var(--ctp-lavender)" fill-opacity="0.48" />
+    <circle cx="248" cy="62" r="2.8" fill="var(--ctp-blue)" fill-opacity="0.72" />
+    <circle cx="256" cy="104" r="2.6" fill="var(--ctp-teal)" fill-opacity="0.68" />
+    <circle cx="282" cy="78" r="2.1" fill="var(--ctp-mauve)" fill-opacity="0.58" />
+    <circle cx="278" cy="128" r="1.8" fill="var(--ctp-peach)" fill-opacity="0.52" />
+    <circle cx="334" cy="38" r="2.5" fill="var(--ctp-sapphire)" fill-opacity="0.68" />
+    <circle cx="366" cy="24" r="2.0" fill="var(--ctp-lavender)" fill-opacity="0.58" />
+    <circle cx="348" cy="70" r="2.6" fill="var(--ctp-teal)" fill-opacity="0.70" />
+    <circle cx="404" cy="32" r="1.8" fill="var(--ctp-pink)" fill-opacity="0.54" />
+    <circle cx="378" cy="92" r="2.0" fill="var(--ctp-blue)" fill-opacity="0.56" />
+    <circle cx="408" cy="68" r="2.1" fill="var(--ctp-lavender)" fill-opacity="0.56" />
   </g>
-  <g fill="var(--constellation-hub)">
-    <circle cx="78" cy="54" r="3.6" fill-opacity="0.82" />
-    <circle cx="204" cy="84" r="4.3" fill-opacity="0.86" />
-    <circle cx="218" cy="126" r="3.8" fill-opacity="0.80" />
-    <circle cx="384" cy="48" r="3.3" fill-opacity="0.78" />
+  <!-- Multi-hue Catppuccin Hub Cores -->
+  <g>
+    <circle cx="78" cy="54" r="3.6" fill="var(--ctp-blue)" fill-opacity="0.86" />
+    <circle cx="204" cy="84" r="4.3" fill="var(--ctp-mauve)" fill-opacity="0.88" />
+    <circle cx="218" cy="126" r="3.8" fill="var(--ctp-sapphire)" fill-opacity="0.84" />
+    <circle cx="384" cy="48" r="3.4" fill="var(--ctp-teal)" fill-opacity="0.84" />
   </g>
 </svg>

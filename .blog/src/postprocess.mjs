@@ -474,27 +474,36 @@ export function postprocessExportedSite({
     }
 
     const g = config.giscus || {};
-    const gReady = Boolean(g.enabled && g.repo && g.repo_id && g.category_id);
-    if (gReady && note.comments !== false) {
+    const gEnabled = g.enabled !== false;
+    const gReady = Boolean(gEnabled && g.repo && g.repo_id && g.category_id);
+    if (gEnabled && note.comments !== false) {
+      const innerCommentsHtml = gReady
+        ? '<div id="giscus-slot"></div>'
+        : '<div class="blog-comments-placeholder">' +
+          "<strong>评论区已就绪（待绑定 GitHub Discussions 公开仓库）</strong><br>" +
+          "在你的公开仓库（例如独立 Pages 站点仓库）开启 Discussions 并安装 " +
+          '<a href="https://github.com/apps/giscus" target="_blank" rel="noopener">Giscus App</a> 后，运行一行命令即可自动写入仓库 ID 并激活评论：<br>' +
+          "<code>npm --prefix .blog run setup-giscus -- --repo GreenHandHand/&lt;公开仓库名&gt;</code>" +
+          "</div>";
       const commentsSnippet = `<!-- BLOG-COMMENTS-START -->
 <section class="blog-comments-section" id="blog-comments"
-  data-configured="true"
-  data-repo="${esc(g.repo)}"
-  data-repo-id="${esc(g.repo_id)}"
+  data-configured="${gReady ? "true" : "false"}"
+  data-repo="${esc(g.repo || "")}"
+  data-repo-id="${esc(g.repo_id || "")}"
   data-category="${esc(g.category || "Announcements")}"
-  data-category-id="${esc(g.category_id)}"
+  data-category-id="${esc(g.category_id || "")}"
   data-mapping="${esc(String(g.mapping || "specific"))}"
   data-term="${esc(note.term || p.title)}"
   data-strict="${esc(String(g.strict ?? "0"))}"
   data-reactions="${esc(String(g.reactions_enabled ?? "1"))}"
   data-input-pos="${esc(String(g.input_position || "top"))}"
   data-lang="${esc(String(g.lang || "zh-CN"))}"
-  data-theme-light="${esc(String(g.theme_light || "noborder_light"))}"
-  data-theme-dark="${esc(String(g.theme_dark || "noborder_dark"))}">
+  data-theme-light="${esc(String(g.theme_light || "catppuccin_latte"))}"
+  data-theme-dark="${esc(String(g.theme_dark || "catppuccin_mocha"))}">
   <div class="blog-comments-header">
     <span class="blog-comments-title">评论</span>
   </div>
-  <div id="giscus-slot"></div>
+  ${innerCommentsHtml}
 </section>
 <!-- BLOG-COMMENTS-END -->`;
       if (content.includes('<div class="footer">')) {

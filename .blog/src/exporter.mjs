@@ -94,7 +94,7 @@ export async function exportPublishedNotesViaObsidian({
   const current = path.join(cacheDir, "current");
   const keys = notes.map((n) => n.key).sort();
   const sources = Object.fromEntries(notes.map((n) => [n.key, n.sourceHash]));
-  const environment = hash([root, keys, config, plugins.digest, [...referencedAssets].sort(), String(exportBatch)]);
+  const environment = hash([root, keys, config?.site_title || "", plugins.digest, [...referencedAssets].sort(), String(exportBatch)]);
   let previous;
   for (const dir of [cacheDir, current]) {
     if (fs.lstatSync(dir, { throwIfNoEntry: false })?.isSymbolicLink()) throw Error("缓存目录不能是符号链接");

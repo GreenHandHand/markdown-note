@@ -27,7 +27,7 @@
         }
     ],
     "giscus": {
-        "enabled": false,
+        "enabled": true,
         "repo": "",
         "repo_id": "",
         "category": "Announcements",
@@ -37,8 +37,8 @@
         "reactions_enabled": "1",
         "input_position": "top",
         "lang": "zh-CN",
-        "theme_light": "noborder_light",
-        "theme_dark": "noborder_dark"
+        "theme_light": "catppuccin_latte",
+        "theme_dark": "catppuccin_mocha"
     },
     "featured": {
         "REINFORCE 算法": "环境不可导，策略的梯度从何而来？",

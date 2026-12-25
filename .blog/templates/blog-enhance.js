@@ -247,8 +247,8 @@
       if (!box || !frame || !frame.contentWindow) return;
       const gTheme =
         themeMode === "dark"
-          ? box.getAttribute("data-theme-dark") || "noborder_dark"
-          : box.getAttribute("data-theme-light") || "noborder_light";
+          ? box.getAttribute("data-theme-dark") || "catppuccin_mocha"
+          : box.getAttribute("data-theme-light") || "catppuccin_latte";
       frame.contentWindow.postMessage(
         { giscus: { setConfig: { theme: gTheme } } },
         "https://giscus.app",
@@ -294,8 +294,8 @@
         commentBox.dataset.mounted = "1";
         const isDark = document.body.classList.contains("theme-dark");
         const initTheme = isDark
-          ? commentBox.getAttribute("data-theme-dark") || "noborder_dark"
-          : commentBox.getAttribute("data-theme-light") || "noborder_light";
+          ? commentBox.getAttribute("data-theme-dark") || "catppuccin_mocha"
+          : commentBox.getAttribute("data-theme-light") || "catppuccin_latte";
         const s = document.createElement("script");
         s.src = "https://giscus.app/client.js";
         s.async = true;

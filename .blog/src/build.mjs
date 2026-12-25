@@ -256,7 +256,6 @@ export async function runCheck({
           ...(useHead ? [ws.headSha] : []),
           "--",
           ".blog",
-          ".github/workflows/blog.yml",
         ],
         true,
       );
@@ -265,10 +264,7 @@ export async function runCheck({
     diff.siteChanged ||=
       !baseline ||
       blogTreeChanged ||
-      (!useHead &&
-        [...worktreeReader.untracked].some(
-          (f) => f.startsWith(".blog/") || f === ".github/workflows/blog.yml",
-        ));
+      (!useHead && [...worktreeReader.untracked].some((f) => f.startsWith(".blog/")));
   }
 
   return {
@@ -533,6 +529,63 @@ export async function startPreviewServer({
   return server;
 }
 
+export async function setupGiscus({
+  repo,
+  categoryName = "Announcements",
+  configPath = path.join(blogRoot, "site.config.json"),
+  outDir = path.join(blogRoot, "dist"),
+} = {}) {
+  if (!repo || !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+    throw new Error("请通过 --repo <用户名/公开仓库名> 指定开启了 Discussions 的 GitHub 公开仓库");
+  }
+  const apiUrl = `https://giscus.app/api/discussions/categories?repo=${encodeURIComponent(repo)}`;
+  console.log(`正在查询仓库 Discussions 信息: ${repo} ...`);
+  const resp = await fetch(apiUrl, {
+    headers: { Accept: "application/json", "User-Agent": "obsidian-blog-setup" },
+  });
+  if (!resp.ok) {
+    const detail = await resp.text().catch(() => "");
+    throw new Error(
+      `查询 Giscus 接口失败 (HTTP ${resp.status}) ${detail}\n` +
+        "请确认：\n  1. 该仓库为 Public 公开仓库\n  2. 已在仓库 Settings -> General -> Features 中勾选 Discussions\n  3. 已为该仓库安装 Giscus App (https://github.com/apps/giscus)",
+    );
+  }
+  const data = await resp.json();
+  const repoId = data?.repositoryId || "";
+  const categories = Array.isArray(data?.categories) ? data.categories : [];
+  if (!repoId || !categories.length) {
+    throw new Error("未获取到有效的 Discussions 分类，请确认仓库已开启 Discussions 且已安装 Giscus App。");
+  }
+  const chosen =
+    categories.find((c) => String(c?.name || "").toLowerCase() === categoryName.toLowerCase()) ||
+    categories.find((c) => ["Announcements", "General"].includes(c?.name)) ||
+    categories[0];
+
+  const cfg = loadConfig(configPath);
+  cfg.giscus = {
+    ...(cfg.giscus || {}),
+    enabled: true,
+    repo,
+    repo_id: repoId,
+    category: chosen.name,
+    category_id: chosen.id,
+    mapping: cfg.giscus?.mapping || "specific",
+    theme_light: cfg.giscus?.theme_light || "catppuccin_latte",
+    theme_dark: cfg.giscus?.theme_dark || "catppuccin_mocha",
+  };
+  fs.writeFileSync(configPath, JSON.stringify(cfg, null, 4) + "\n", "utf8");
+  console.log(`Giscus 配置已写入 site.config.json:`);
+  console.log(`  repo        : ${repo}`);
+  console.log(`  repo_id     : ${repoId}`);
+  console.log(`  category    : ${chosen.name} (${chosen.id})`);
+  if (fs.existsSync(path.join(blogRoot, ".export-cache", "current"))) {
+    const reader = createWorktreeGitReader(vaultRoot);
+    const headSha = git(vaultRoot, ["rev-parse", "HEAD"], true) || "";
+    await buildSite({ outDir, reader, config: cfg, skipExport: true, headSha });
+    console.log("已基于本地缓存重新生成静态页面并激活评论组件。");
+  }
+}
+
 async function cli() {
   const [cmd = "build", ...args] = process.argv.slice(2);
   if (args.includes("--dry-run") && cmd !== "release" && cmd !== "redeploy") throw Error("--dry-run 仅适用于 release");
@@ -543,6 +596,16 @@ async function cli() {
   const skipExport = args.includes("--skip-export");
   const forceFullExport = args.includes("--full") || args.includes("--full-export");
 
+  if (cmd === "setup-giscus") {
+    const repoIdx = args.indexOf("--repo");
+    const catIdx = args.indexOf("--category");
+    await setupGiscus({
+      repo: repoIdx >= 0 ? args[repoIdx + 1] : "",
+      categoryName: catIdx >= 0 ? args[catIdx + 1] : "Announcements",
+      outDir,
+    });
+    return;
+  }
   if (cmd === "metadata") {
     const items = backfillMissingMetadata(vaultRoot);
     for (const item of items) console.log("已补全", item.key, item.date, item.slug);
@@ -600,7 +663,7 @@ async function cli() {
     });
     return;
   }
-  throw new Error(`未知命令: ${cmd}（支持 build | preview | check | metadata | release | redeploy）`);
+  throw new Error(`未知命令: ${cmd}（支持 doctor | build | preview | check | metadata | setup-giscus | release | redeploy）`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
