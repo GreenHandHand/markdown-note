@@ -152,8 +152,8 @@ export function plainText(s, resolveWikiLabel = null) {
 
 export function extractCleanSummary(bodyWithoutFences, resolveWikiLabel, headings = [], maxLen = 220) {
   const cleaned = bodyWithoutFences.replace(
-    /(?:\n[ \t>]*)*\$\$([\s\S]*?)\$\$(?:\n[ \t>]*)*/g,
-    "\n",
+    /^[ \t>]*\$\$[\s\S]*?^[ \t>]*\$\$[ \t]*$/gm,
+    "",
   );
   const topParagraphs = [];
   const calloutParagraphs = [];

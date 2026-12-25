@@ -70,7 +70,14 @@
   text-underline-offset: 3px;
 }
 .featured-section { margin-bottom: 3.4rem; }
+.featured-head-row {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-bottom: 1.45rem;
+}
 .featured-heading {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 1.15rem;
@@ -78,13 +85,37 @@
   font-size: 1.08rem;
   font-weight: 700;
   color: var(--ink);
-  margin-bottom: 1.45rem;
 }
 .featured-heading::after {
   content: "";
   flex: 1;
   height: 1px;
   background: linear-gradient(90deg, var(--hairline-strong), color-mix(in srgb, var(--ctp-lavender) 22%, var(--hairline)));
+}
+.shuffle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: none;
+  background: transparent;
+  color: var(--ink-meta);
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  padding: 0.18rem 0.42rem;
+  border-radius: 5px;
+  flex-shrink: 0;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+.shuffle-btn:hover {
+  color: var(--ctp-blue);
+  background: var(--bg-hover);
+}
+.shuffle-btn.spinning svg {
+  animation: shuffleSpin 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes shuffleSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(180deg); }
 }
 .featured-columns {
   display: grid;
@@ -626,7 +657,7 @@
   .feat-title {
     font-size: 18px;
   }
-  .featured-heading {
+  .featured-head-row {
     margin-bottom: 14px;
   }
   .stream-header {

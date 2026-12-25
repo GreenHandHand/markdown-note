@@ -2,7 +2,7 @@
     "site_title": "Green's Notes",
     "author": "Green",
     "site_url": "https://greenhandhand.github.io/markdown-note",
-    "bio": "在北京读计算机硕士，日常研究大模型。对「能跑就行」的黑盒不太放心，闲暇时喜欢顺着公式和代码往回拆，重新弄懂那些以为自己早就懂了的东西。",
+    "bio": "在北京读研，研究大语言模型。这里的笔记主要是写给未来的自己看的。如果你比我先用上了，我也很开心。",
     "links": [
         {
             "label": "GitHub",
@@ -17,7 +17,7 @@
         {
             "title": "关于我",
             "paragraphs": [
-                "Hi，我是 Green。",
+                "Hi，我是 Jincong。",
                 "目前在北京读研，研究方向是大语言模型。平时写点代码，偶尔也写点别的。"
             ],
             "show_links": true
@@ -66,11 +66,6 @@
         "lang": "zh-CN",
         "theme_light": "catppuccin_latte",
         "theme_dark": "catppuccin_mocha"
-    },
-    "featured": {
-        "REINFORCE 算法": "环境不可导，策略的梯度从何而来？",
-        "Actor-Critic 算法": "如何在轨迹结束前评价当前动作？",
-        "特征值与特征向量": "线性变换下，哪些向量仍与原向量共线？"
     },
     "topic_order": {
         "强化学习": [

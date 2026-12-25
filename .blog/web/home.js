@@ -110,19 +110,60 @@ function switchView(view) {
   syncNavUnderline();
   if (view === "writing") requestAnimationFrame(syncRailDot);
 }
-/* 3. Cardless 3-Column Featured Selection */
-function renderFeatured() {
-  const pinned = POSTS.filter((p) => p.pinned)
-    .sort((a, b) => (a.pinned_rank ?? 999) - (b.pinned_rank ?? 999))
-    .slice(0, 3);
+/* 3. Cardless 3-Column Random Notes Showcase */
+const RANDOM_SESSION_KEY = "blog_random_picks";
+let currentRandomSlugs = [];
+function pickRandomPosts(count = 3, excludeSlugs = []) {
+  if (POSTS.length <= count) return [...POSTS];
+  const excluded = new Set(excludeSlugs);
+  let pool = POSTS.filter((p) => !excluded.has(p.slug));
+  if (pool.length < count) pool = [...POSTS];
+  const shuffled = [...pool];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  const picked = [];
+  const usedCats = new Set();
+  for (const p of shuffled) {
+    if (picked.length >= count) break;
+    if (!usedCats.has(p.category)) {
+      picked.push(p);
+      usedCats.add(p.category);
+    }
+  }
+  for (const p of shuffled) {
+    if (picked.length >= count) break;
+    if (!picked.includes(p)) picked.push(p);
+  }
+  return picked;
+}
+function loadInitialRandomPosts() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(RANDOM_SESSION_KEY) || "null");
+    if (Array.isArray(saved) && saved.length) {
+      const bySlug = new Map(POSTS.map((p) => [p.slug, p]));
+      const restored = saved.map((s) => bySlug.get(s)).filter(Boolean);
+      if (restored.length === Math.min(3, POSTS.length)) return restored;
+    }
+  } catch {}
+  return pickRandomPosts(3);
+}
+function renderRandomNotes(chosen = loadInitialRandomPosts()) {
   const sec = byId("featuredSection");
   const wrap = byId("featuredColumns");
-  if (!pinned.length) {
+  const shuffleBtn = byId("shuffleFeaturedBtn");
+  if (!chosen.length) {
     sec.style.display = "none";
     return;
   }
-  wrap.style.setProperty("--features", pinned.length);
-  wrap.innerHTML = pinned
+  currentRandomSlugs = chosen.map((p) => p.slug);
+  try {
+    sessionStorage.setItem(RANDOM_SESSION_KEY, JSON.stringify(currentRandomSlugs));
+  } catch {}
+  if (shuffleBtn) shuffleBtn.hidden = POSTS.length <= 3;
+  wrap.style.setProperty("--features", chosen.length);
+  wrap.innerHTML = chosen
     .map((p, idx) => {
       const num = String(idx + 1).padStart(2, "0");
       const hue = topicHue(p.category);
@@ -133,12 +174,19 @@ function renderFeatured() {
           <span class="feat-cat">${esc(p.category)}</span>
         </div>
         <h3 class="feat-title">${esc(p.title)}</h3>
-        <p class="feat-summary">${esc(p.featured_summary || p.summary)}</p>
+        <p class="feat-summary">${esc(p.summary)}</p>
       </a>
     `;
     })
     .join("");
 }
+byId("shuffleFeaturedBtn")?.addEventListener("click", (e) => {
+  const btn = e.currentTarget;
+  btn.classList.remove("spinning");
+  void btn.offsetWidth;
+  btn.classList.add("spinning");
+  renderRandomNotes(pickRandomPosts(3, currentRandomSlugs));
+});
 /* 4. Topic Sidebar Rail with Multi-Hue Sliding Active Dot */
 function getCategoryCounts() {
   const map = new Map();
@@ -396,7 +444,7 @@ for (const id of ["btnCompactView", "btnDetailedView"]) {
     localStorage.setItem("blog_compact_mode", compact ? "1" : "0");
   };
 }
-renderFeatured();
+renderRandomNotes();
 renderTopics();
 setDensity(compact);
 restore();
