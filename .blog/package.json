@@ -6,6 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "doctor": "node src/doctor.mjs",
     "build": "node src/build.mjs build",
     "preview": "node src/build.mjs preview",
     "check": "node src/build.mjs check",

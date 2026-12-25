@@ -69,15 +69,20 @@ export function createAssetResolver(reader) {
         if (pending) return { status: "untracked", path: pending };
         continue;
       }
-      if (resolvedCache.has(trackedPath)) {
+      const source = !trackedPath.endsWith(".md") && candidates.find((p) =>
+        p.endsWith(".excalidraw.md") && (reader.resolveTrackedPath(p) || reader.resolveUntrackedPath(p)));
+      if (source && !reader.resolveTrackedPath(source)) return { status: "untracked", path: source };
+      if (resolvedCache.has(trackedPath) && (!source || resolvedCache.get(trackedPath).drawing)) {
         return { status: "ok", asset: resolvedCache.get(trackedPath) };
       }
       const buffer = reader.readBuffer(trackedPath);
       if (buffer.length > MAX_ASSET_BYTES) {
         throw new Error(`图片或附件超过 12 MB 限制 · ${trackedPath}`);
       }
-      const hash = createHash("sha256").update(buffer).digest("hex").slice(0, 16);
-      const asset = { trackedPath, hash };
+      const digest = createHash("sha256").update(buffer);
+      if (source) digest.update(reader.readBuffer(reader.resolveTrackedPath(source)));
+      const hash = digest.digest("hex").slice(0, 16);
+      const asset = { trackedPath, hash, drawing: Boolean(source) };
       resolvedCache.set(trackedPath, asset);
       return { status: "ok", asset };
     }

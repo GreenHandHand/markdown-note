@@ -1,3 +1,4 @@
+import { edits } from "../patches/runtime.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { esc } from "../web/matching.js";
@@ -13,14 +14,11 @@ export function createMockObsidianExporter(extraWebpages = {}) {
     fs.mkdirSync(path.join(siteLib, "scripts"), { recursive: true });
     fs.mkdirSync(path.join(siteLib, "styles"), { recursive: true });
     fs.mkdirSync(path.join(siteLib, "fonts"), { recursive: true });
-    fs.writeFileSync(
-      path.join(siteLib, "scripts", "webpage.js"),
-      'fetch("/metadata.json");new Worker("/graph-render-worker.js");const u=(ObsidianSite.document?.pathname?.split("#")[0]?.split("?")[0]??"")+(t??"");',
-    );
-    fs.writeFileSync(
-      path.join(siteLib, "scripts", "graph-render-worker.js"),
-      'const f={fontFamily:"Arial"};',
-    );
+    for (const file of ["webpage.js", "graph-render-worker.js"]) {
+      const fragments = edits.filter((e) => e[1] === file).map((e) => e[2]);
+      fs.writeFileSync(path.join(siteLib, "scripts", file),
+        '/* /metadata.json /graph-render-worker.js ' + fragments.join("\n") + ' */');
+    }
 
     const webpages = { ...extraWebpages };
     const slugifyExportPath = (key) =>
@@ -147,6 +145,7 @@ export function createMockObsidianExporter(extraWebpages = {}) {
     fs.writeFileSync(
       path.join(siteLib, "metadata.json"),
       JSON.stringify({
+        pluginVersion: "1.9.2",
         webpages,
         shownInTree: Object.keys(webpages),
         allFiles: Object.keys(webpages),

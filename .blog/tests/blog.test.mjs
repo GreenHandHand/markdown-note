@@ -289,7 +289,13 @@ test("upstream patch verification enforces all 4 rows of Codex staleness matrix"
   );
 });
 
-test("git release check & single-commit gh-pages deploy compute exact diffs with zero HTML history bloat", async () => {
+test("git release check & single-commit gh-pages deploy compute exact diffs with zero HTML history bloat", async (t) => {
+  const previous = process.env.BLOG_PAGES_REMOTE;
+  process.env.BLOG_PAGES_REMOTE = "origin";
+  t.after(() => {
+    if (previous === undefined) delete process.env.BLOG_PAGES_REMOTE;
+    else process.env.BLOG_PAGES_REMOTE = previous;
+  });
   const rootTmp = fs.mkdtempSync(path.join(os.tmpdir(), "blog-git-workflow-"));
   const remoteDir = path.join(rootTmp, "origin.git");
   const repoDir = path.join(rootTmp, "vault");
@@ -402,7 +408,7 @@ test("git release check & single-commit gh-pages deploy compute exact diffs with
     assert.match(reportText, /附件变更 1 个/);
     assert.match(reportText, /失效引用 1 处/);
 
-    // Second release: gh-pages STILL has exactly 1 commit (zero HTML bloat!) and master has 0 HTML files!
+    // Second release: gh-pages STILL has exactly 1 commit (zero HTML bloat!) and no vault branch was uploaded.
     await runRelease({
       repoDir,
       outDir,
@@ -417,12 +423,12 @@ test("git release check & single-commit gh-pages deploy compute exact diffs with
       }).trim(),
       "1",
     );
-    const masterTree = execFileSync(
-      "git",
-      ["-C", remoteDir, "ls-tree", "-r", "--name-only", "master"],
-      { encoding: "utf8" },
-    );
-    assert.doesNotMatch(masterTree, /\.html$/m);
+    const remote = (...args) => execFileSync("git", ["-C", remoteDir, ...args], { encoding: "utf8" });
+    assert.equal(remote("branch", "--format=%(refname:short)").trim(), "gh-pages");
+    const tree = remote("ls-tree", "-r", "--name-only", "gh-pages");
+    assert.match(tree, /^\.nojekyll$/m);
+    assert.doesNotMatch(tree, /\.blog-output|\.md$/m);
+    assert.equal(remote("log", "-1", "--format=%ae", "gh-pages").trim(), "blog@localhost");
   } finally {
     fs.rmSync(rootTmp, { recursive: true, force: true });
   }

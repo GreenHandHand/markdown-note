@@ -1,3 +1,9 @@
+import { pruneExport, publicMetadata } from "./public-export.mjs";
+import { inventory } from "./output.mjs";
+import { unescapeHtml } from "./entities.mjs";
+import { patchWebpageRuntimeScripts } from "../patches/runtime.mjs";
+import { MJX_STYLE_RE, buildUnifiedMathJaxCss, repairEquationCitations, injectBlockReferenceIds } from "../patches/native-markup.mjs";
+export * from "../patches/native-markup.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { esc } from "../web/matching.js";
@@ -7,29 +13,6 @@ const NAV_INJECT_RE = /<!-- BLOG-NAV-START -->[\s\S]*?<!-- BLOG-NAV-END -->/g;
 const MASTHEAD_INJECT_RE = /<!-- BLOG-MASTHEAD-START -->[\s\S]*?<!-- BLOG-MASTHEAD-END -->/g;
 const PREVNEXT_INJECT_RE = /<!-- BLOG-PREVNEXT-START -->[\s\S]*?<!-- BLOG-PREVNEXT-END -->/g;
 const COMMENTS_INJECT_RE = /<!-- BLOG-COMMENTS-START -->[\s\S]*?<!-- BLOG-COMMENTS-END -->/g;
-const MJX_STYLE_RE = /<style id="MJX-CHTML-styles">([\s\S]*?)<\/style>/g;
-
-const HTML_ENTITIES = {
-  "&amp;": "&",
-  "&lt;": "<",
-  "&gt;": ">",
-  "&quot;": '"',
-  "&#39;": "'",
-  "&#x27;": "'",
-  "&nbsp;": " ",
-};
-
-function unescapeHtml(str) {
-  return String(str ?? "").replace(
-    /&(?:amp|lt|gt|quot|nbsp|#39|#x27|#(\d+)|#x([\da-fA-F]+));/g,
-    (full, dec, hex) => {
-      if (dec) return String.fromCodePoint(Number(dec));
-      if (hex) return String.fromCodePoint(parseInt(hex, 16));
-      return HTML_ENTITIES[full] ?? full;
-    },
-  );
-}
-
 function stripTags(htmlStr) {
   return unescapeHtml(String(htmlStr ?? "").replace(/<[^>]+>/g, "")).trim();
 }
@@ -39,280 +22,6 @@ function encodePosixUrl(relPosix) {
     .split("/")
     .map((seg) => encodeURIComponent(seg))
     .join("/");
-}
-
-export function splitTopLevelCssRules(cssText) {
-  const rules = [];
-  let buf = "";
-  let depth = 0;
-  for (let i = 0; i < cssText.length; i++) {
-    const ch = cssText[i];
-    buf += ch;
-    if (ch === "{") depth++;
-    else if (ch === "}") {
-      depth--;
-      if (depth <= 0) {
-        depth = 0;
-        const rule = buf.trim();
-        if (rule) rules.push(rule);
-        buf = "";
-      }
-    }
-  }
-  return rules;
-}
-
-export function buildUnifiedMathJaxCss(postsDir, siteLibDir, extraCss = "") {
-  const stylesDir = path.join(siteLibDir, "styles");
-  fs.mkdirSync(stylesDir, { recursive: true });
-  const outCssPath = path.join(stylesDir, "mathjax-complete.css");
-  const seen = new Set();
-  const orderedRules = [];
-
-  const absorb = (cssStr) => {
-    for (let rule of splitTopLevelCssRules(cssStr)) {
-      if (rule.startsWith("@font-face") && (rule.includes("/lib/mathjax/") || rule.includes("app://"))) {
-        continue;
-      }
-      rule = rule
-        .replaceAll('url("site-lib/fonts/', 'url("../fonts/')
-        .replaceAll("url('site-lib/fonts/", "url('../fonts/");
-      if (!seen.has(rule)) {
-        seen.add(rule);
-        orderedRules.push(rule);
-      }
-    }
-  };
-
-  if (fs.existsSync(outCssPath)) {
-    absorb(fs.readFileSync(outCssPath, "utf8"));
-  }
-  for (const rel of fs.readdirSync(postsDir, { recursive: true }).sort()) {
-    const posixRel = String(rel).replaceAll("\\", "/");
-    if (!posixRel.endsWith(".html") || posixRel.startsWith("site-lib/")) continue;
-    const txt = fs.readFileSync(path.join(postsDir, rel), "utf8");
-    for (const m of txt.matchAll(MJX_STYLE_RE)) absorb(m[1]);
-  }
-  if (extraCss) absorb(extraCss);
-
-  fs.writeFileSync(outCssPath, orderedRules.join("\n") + "\n", "utf8");
-  return orderedRules.filter((r) => r.startsWith("mjx-c.mjx-c")).length;
-}
-
-function slugifyEqNum(numStr) {
-  const clean = String(numStr ?? "")
-    .trim()
-    .replace(/[^A-Za-z0-9_.-]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return `mjx-eqn-${clean || "0"}`;
-}
-
-export function repairEquationCitations(htmlText, expRel, brokenRefs = null) {
-  const definedEqIds = new Set();
-  htmlText = htmlText.replace(
-    /(<div class="math math-block[^"]*">)([\s\S]*?<\/div>)/g,
-    (full, openDiv, bodyChunk) => {
-      const tagMatch = bodyChunk.match(/\\tag\{([^{}]+)\}/);
-      if (!tagMatch) return full;
-      const rawLabel = unescapeHtml(tagMatch[1]).trim();
-      const eqId = slugifyEqNum(rawLabel);
-      definedEqIds.add(eqId);
-      if (openDiv.includes(' id="')) return full;
-      return `${openDiv.slice(0, -1)} id="${esc(eqId)}" data-eq-label="${esc(rawLabel)}">${bodyChunk}`;
-    },
-  );
-
-  for (const m of htmlText.matchAll(/\sid="(mjx-eqn-[^"]+)"/g)) {
-    definedEqIds.add(unescapeHtml(m[1]));
-  }
-
-  if (!htmlText.includes("em-math-citation-container")) return htmlText;
-
-  // Stitch paragraphs broken by block-level <div class="em-math-citation-container">
-  const brokenPat =
-    /(?:<span>\s*<\/span>)?((?:<\/(?:strong|em|b|i)>)*)<\/p>(?=\s*<div class="em-math-citation-container">)/g;
-  let pos = 0;
-  const outParts = [];
-  for (const bm of htmlText.matchAll(brokenPat)) {
-    if (bm.index < pos) continue;
-    outParts.push(htmlText.slice(pos, bm.index));
-    outParts.push(bm[1]);
-    const afterStart = bm.index + bm[0].length;
-    const emptyPIdx = htmlText.indexOf("<p></p>", afterStart);
-    if (emptyPIdx !== -1) {
-      const segment = htmlText
-        .slice(afterStart, emptyPIdx)
-        .replace(/<span>\s*<\/span>(?=\s*<div class="em-math-citation-container">)/g, "");
-      outParts.push(segment, "</p>");
-      pos = emptyPIdx + "<p></p>".length;
-    } else {
-      pos = afterStart;
-    }
-  }
-  outParts.push(htmlText.slice(pos));
-  htmlText = outParts.join("");
-
-  htmlText = htmlText.replace(
-    /(?:<span>\s*)?<div class="em-math-citation-container">\s*((?:<(?:strong|em|b|i)>)*)\s*<span class="em-math-citation">\(([^)]+)\)<\/span>\s*((?:<\/(?:strong|em|b|i)>)*)\s*<\/div>(?:\s*<\/span>)?/g,
-    (_, preTags = "", numTxt = "", postTags = "") => {
-      const cleanNum = unescapeHtml(numTxt).trim();
-      const eqId = slugifyEqNum(cleanNum);
-      if (!definedEqIds.has(eqId)) {
-        if (brokenRefs) brokenRefs.add(`缺失公式编号 · ${eqId}`);
-        return `${preTags}<span class="eq-ref-missing">(${esc(cleanNum)})</span>${postTags}`;
-      }
-      const href = `${expRel}#${eqId}`;
-      return `${preTags}<a class="blog-eq-ref" href="${esc(href)}" data-eq-target="${esc(eqId)}">(${esc(cleanNum)})</a>${postTags}`;
-    },
-  );
-  return htmlText;
-}
-
-function extractSearchTokensFromMd(mdChunk) {
-  const s = mdChunk
-    .replace(/\[![^\]]+\][+-]?/g, " ")
-    .replace(/\$\$[\s\S]*?\$\$/g, " ")
-    .replace(/\$[^$]+\$/g, " ")
-    .replace(/\[\[([^\]|]+\|)?([^\]]+)\]\]/g, " $2 ")
-    .replace(/\^\[[^\]]*\]/g, " ")
-    .replace(/[*`_~>#\-\d.\s:|]+/g, " ");
-  return (s.match(/[\u4e00-\u9fffA-Za-z]{2,}/g) || []).filter((t) => t.length >= 2);
-}
-
-export function injectBlockReferenceIds(htmlText, rawBody, expRel) {
-  htmlText = htmlText.replace(/\s+id="\^[A-Za-z0-9_-]+"/g, "");
-  htmlText = htmlText.replace(/<a\b[^>]*class="[^"]*internal-link[^"]*"[^>]*>/gi, (tag) =>
-    tag.replace(/\shref="(#[^"]*)"/i, (_, hashPart) => ` href="${esc(expRel)}${hashPart}"`),
-  );
-  if (!rawBody) return htmlText;
-
-  const lines = rawBody.split("\n");
-  let inCode = false;
-  for (let idx = 0; idx < lines.length; idx++) {
-    const line = lines[idx];
-    if (/^ {0,3}(?:`{3,}|~{3,})/.test(line.replace(/^(?: {0,3}>[ \t]?)+/, ""))) {
-      inCode = !inCode;
-      continue;
-    }
-    if (inCode) continue;
-    const m = line.match(/(?:^|[ \t])\^([A-Za-z0-9_-]+)[ \t]*$/);
-    if (!m) continue;
-    const targetId = `^${m[1]}`;
-    if (htmlText.includes(`id="${targetId}"`)) continue;
-
-    const prefix = line.slice(0, m.index).replace(/^(?: {0,3}>[ \t]?)+/, "").trim();
-    let blockLines;
-    const isLineInCallout = /^\s*>/.test(line);
-    if (prefix && !isLineInCallout) {
-      blockLines = [prefix];
-    } else if (prefix && isLineInCallout && /^[-*+\d]/.test(prefix)) {
-      blockLines = [prefix];
-    } else {
-      let j = prefix ? idx : idx - 1;
-      while (j >= 0 && !lines[j].trim()) j--;
-      if (j < 0) continue;
-      if (lines[j].trimStart().startsWith(">")) {
-        let k = j;
-        while (k >= 0 && lines[k].trim()) k--;
-        blockLines = lines.slice(k + 1, j + 1);
-      } else if (lines[j].trim().endsWith("$$")) {
-        let k = j;
-        if (lines[j].trim() === "$$") {
-          k = j - 1;
-          while (k >= 0 && !lines[k].trim().startsWith("$$")) k--;
-        }
-        blockLines = lines.slice(Math.max(0, k), j + 1);
-      } else {
-        blockLines = [lines[j]];
-      }
-    }
-
-    const chunk = blockLines.join("\n").replace(/(?:^|[ \t])\^[A-Za-z0-9_-]+[ \t]*$/gm, "");
-    const toks = extractSearchTokensFromMd(chunk);
-    const texSnippets = [
-      ...chunk
-        .replace(/^\s*>\s*/gm, "")
-        .matchAll(/\$\$([\s\S]*?)\$\$/g),
-    ]
-      .map((x) => x[1].trim())
-      .filter(Boolean);
-    const calloutMeta = chunk.match(/\[![^\]|]+\|([^\]]+)\]/);
-    if (calloutMeta) toks.unshift(calloutMeta[1].trim());
-
-    let anchorPos = -1;
-    const isCallout =
-      blockLines[0].trimStart().startsWith(">") && !(prefix && isLineInCallout && /^[-*+\d]/.test(prefix));
-    const isMathOnly = !isCallout && chunk.trim().endsWith("$$");
-
-    if (isCallout) {
-      const searchKeys = [...toks.slice(-4)].reverse();
-      for (const tk of searchKeys) {
-        let pPos = htmlText.indexOf(tk);
-        while (pPos !== -1) {
-          let cOpen = -1;
-          for (const cm of htmlText.slice(0, pPos).matchAll(/<div class="callout(?=[\s"])/g)) {
-            cOpen = cm.index;
-          }
-          if (cOpen !== -1) {
-            const windowPlain = htmlText
-              .slice(cOpen, Math.min(htmlText.length, pPos + 800))
-              .replace(/<[^>]+>/g, " ");
-            if (toks.slice(-Math.min(2, toks.length)).every((k) => windowPlain.includes(k))) {
-              anchorPos = cOpen;
-              break;
-            }
-          }
-          pPos = htmlText.indexOf(tk, pPos + 1);
-        }
-        if (anchorPos !== -1) break;
-      }
-      if (anchorPos === -1 && texSnippets.length) {
-        const snip = texSnippets.at(-1);
-        let pPos = htmlText.indexOf(esc(snip.slice(0, 24)));
-        if (pPos === -1) pPos = htmlText.indexOf(snip.slice(0, 18));
-        if (pPos !== -1) {
-          for (const cm of htmlText.slice(0, pPos).matchAll(/<div class="callout(?=[\s"])/g)) {
-            anchorPos = cm.index;
-          }
-        }
-      }
-    } else if (isMathOnly && texSnippets.length) {
-      const snip = texSnippets.at(-1).slice(0, 22);
-      let pPos = htmlText.indexOf(esc(snip));
-      if (pPos === -1) pPos = htmlText.indexOf(snip.slice(0, 14));
-      if (pPos !== -1) anchorPos = htmlText.lastIndexOf('<div class="math math-block', pPos);
-    } else {
-      for (const tk of [...toks].reverse()) {
-        let pPos = htmlText.indexOf(tk);
-        while (pPos !== -1) {
-          const liOpen = htmlText.lastIndexOf("<li", pPos);
-          const pOpen = htmlText.lastIndexOf('<div class="el-p"', pPos);
-          const validLi = liOpen !== -1 && pPos - liOpen <= 1800 ? liOpen : -1;
-          const validP = pOpen !== -1 && pPos - pOpen <= 2200 ? pOpen : -1;
-          const candOpen = Math.max(validLi, validP);
-          if (candOpen !== -1) {
-            const windowPlain = htmlText
-              .slice(candOpen, Math.min(htmlText.length, candOpen + 3000))
-              .replace(/<[^>]+>/g, " ");
-            if (toks.slice(-Math.min(3, toks.length)).every((k) => windowPlain.includes(k))) {
-              anchorPos = candOpen;
-              break;
-            }
-          }
-          pPos = htmlText.indexOf(tk, pPos + 1);
-        }
-        if (anchorPos !== -1) break;
-      }
-    }
-
-    if (anchorPos !== -1) {
-      const tagEnd = htmlText.indexOf(">", anchorPos);
-      if (tagEnd !== -1 && !htmlText.slice(anchorPos, tagEnd).includes(' id="')) {
-        htmlText = htmlText.slice(0, tagEnd) + ` id="${esc(targetId)}"` + htmlText.slice(tagEnd);
-      }
-    }
-  }
-  return htmlText;
 }
 
 const normalizeHeadingToken = (s) =>
@@ -367,8 +76,12 @@ export function buildPageAnchorIndex(htmlText) {
  * so aliased links to unpublished notes preserve their intentional prose label,
  * whereas bare `[[private-note]]` links never leak private filenames.
  */
-export function collectExplicitAliases(rawBody) {
+export function collectExplicitAliases(rawBody, target = null) {
   const aliases = new Set();
+  const normalize = (value) => value.split("#")[0].trim().replace(/\.(md|html)$/i, "")
+    .replace(/\s+/g, "-").normalize("NFC").toLowerCase();
+  const matches = (value) => !target || normalize(value) === normalize(target) ||
+    (!value.includes("/") && normalize(value) === path.posix.basename(normalize(target)));
   if (!rawBody) return aliases;
   for (const m of rawBody.matchAll(/(?<!!)\[\[([^\[\]\n]+)\]\]/g)) {
     const parts = m[1].split(/\\?\|/);
@@ -376,12 +89,12 @@ export function collectExplicitAliases(rawBody) {
       const alias = parts
         .slice(1)
         .find((s) => !/^(?:inline|center|inilne|\d+(?:x\d+)?)$/.test(s.trim()));
-      if (alias?.trim()) aliases.add(alias.trim());
+      if (alias?.trim() && matches(parts[0])) aliases.add(alias.trim());
     }
   }
   for (const m of rawBody.matchAll(/(?<!!)\[([^\]]+)\]\(([^)\n]+)\)/g)) {
     if (!/^(?:https?:|mailto:)/i.test(m[2].trim()) && m[1].trim()) {
-      aliases.add(m[1].trim());
+      if (matches(m[2])) aliases.add(m[1].trim());
     }
   }
   return aliases;
@@ -397,7 +110,6 @@ export function sanitizeAndResolveHtmlLinks({
   publicLabels = {},
   diagnostics = null,
 }) {
-  const explicitAliases = collectExplicitAliases(rawBody);
 
   return htmlText.replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (full, attrs, innerHtml) => {
     const hrefAttr = attrs.match(/\shref="([^"]*)"/i)?.[1];
@@ -410,7 +122,8 @@ export function sanitizeAndResolveHtmlLinks({
 
     // Same-page bare #hash (e.g. footnote #fn-1 or TOC)
     if (rawHref.startsWith("#")) {
-      const decodedHash = decodeURIComponent(rawHref.slice(1));
+      let decodedHash;
+      try { decodedHash = decodeURIComponent(rawHref.slice(1)); } catch { return innerHtml; }
       const selfIdx = anchorIndexes.get(expRel);
       const resolved = selfIdx ? selfIdx.resolve(decodedHash) : decodedHash;
       if (!resolved) {
@@ -474,7 +187,7 @@ export function sanitizeAndResolveHtmlLinks({
     let safeLabel = "";
     if (dataHref && Object.hasOwn(publicLabels, dataHref)) {
       safeLabel = publicLabels[dataHref];
-    } else if (explicitAliases.has(visibleText)) {
+    } else if (collectExplicitAliases(rawBody, dataHref || decodedPath).has(visibleText)) {
       safeLabel = visibleText;
     } else {
       const cleanKey = dataHref || decodedPath.replace(/\.html$/i, "");
@@ -488,65 +201,6 @@ export function sanitizeAndResolveHtmlLinks({
 
     return `<a class="blog-unpublished-link unpublished" href="../unpublished.html" title="暂未发布">${esc(safeLabel)}</a>`;
   });
-}
-
-function patchWebpageRuntimeScripts(siteLibDir, buildVer) {
-  const webpageJsPath = path.join(siteLibDir, "scripts", "webpage.js");
-  if (fs.existsSync(webpageJsPath)) {
-    const orig = fs.readFileSync(webpageJsPath, "utf8");
-    let patched = orig
-      .replace(/\/metadata\.json(?:\?v=\d+)?/g, `/metadata.json?v=${buildVer}`)
-      .replace(/\/graph-render-worker\.js(?:\?v=\d+)?/g, `/graph-render-worker.js?v=${buildVer}`)
-      .replace(
-        '(ObsidianSite.document?.pathname?.split("#")[0]?.split("?")[0]??"")+(t??"")',
-        '(ObsidianSite.document?.pathname?.split("#")[0]?.split("?")[0]??"")',
-      )
-      .replace(
-        ':t?.split("?")[0]?.split("#")[0]?.trim()??""',
-        ':(()=>{const _p=t?.split("?")[0]?.split("#")[0]?.trim()??"";try{return decodeURIComponent(_p)}catch(_){return _p}})()',
-      )
-      .replace(
-        'o&&(this.sizerEl.innerHTML=o.getHeaderWithContentRecursive().map((t=>t.outerHTML)).join(""))',
-        'if(o){this.sizerEl.innerHTML=o.getHeaderWithContentRecursive().map((t=>t.outerHTML)).join("")}else{const _bh=decodeURIComponent(this.hash),_be=this.sizerEl.querySelector(\'[id="\'+_bh.replace(/"/g,"")+\'"]\');if(_be){const _cl=_be.cloneNode(!0);if(_cl.classList?.contains("callout")){_cl.classList.remove("is-collapsed");const _cc=_cl.querySelector(".callout-content");if(_cc)_cc.style.display=""}this.sizerEl.innerHTML=_cl.outerHTML}}',
-      )
-      .replace(
-        'findByID(t){return t.startsWith("#")&&(t=t.substring(1)),this.find((e=>e.id===t))}',
-        'findByID(t){let _r=t.startsWith("#")?t.substring(1):t;try{_r=decodeURIComponent(_r)}catch(_){}_r=_r.trim();const _ex=this.find((e=>e.id===_r||e._headerElement?.getAttribute("data-heading")===_r));if(_ex)return _ex;const _nm=s=>(s||"").trim().replace(/_\\d+$/,"").replace(/[\\s_]+/g,"_").replace(/[?？!！:：,，.。()（）]/g,"").toLowerCase(),_tg=_nm(_r);if(!_tg)return void 0;const _bn=this.find((e=>_nm(e.id)===_tg||_nm(e._headerElement?.getAttribute("data-heading"))===_tg||_nm(e._headerElement?.textContent)===_tg));if(_bn)return _bn;const _st=_tg.replace(/_?算法$/,"");return _st?this.find((e=>_nm(e._headerElement?.getAttribute("data-heading")).replace(/_?算法$/,"")===_st)):void 0}',
-      )
-      .replace(
-        'scrollToHeader(t){console.log("Scrolling to header",t);const e=this.findHeader((e=>e.id==t));e&&e.scrollTo()}',
-        'scrollToHeader(t){console.log("Scrolling to header",t);const e=this.headers.map((h=>h.findByID(t))).find(Boolean);if(e){e.scrollTo()}else{const _bh=decodeURIComponent(t),_el=this.documentEl?.querySelector(\'[id="\'+_bh.replace(/"/g,"")+\'"]\');if(_el){let _p=_el.closest(".callout");while(_p){_p.classList.remove("is-collapsed");const _cc=_p.querySelector(":scope > .callout-content");if(_cc)_cc.style.display="";_p=_p.parentElement?.closest(".callout")}_el.scrollIntoView({behavior:"smooth",block:"center"});_el.classList.remove("blog-target-flash");void _el.offsetWidth;_el.classList.add("blog-target-flash")}}}',
-      )
-      .replaceAll(
-        "const e=this.findHeader((e=>e.id==t));",
-        "const e=this.headers.map((h=>h.findByID(t))).find(Boolean);",
-      )
-      .replace(
-        "free(){Module._free(e(this,mt)),Module._free(e(this,ft)),Module._free(e(this,bt)),Module._free(e(this,vt)),Module._FreeMemory()}",
-        "free(){try{Module._free(e(this,mt)),Module._free(e(this,ft)),Module._free(e(this,bt)),Module._free(e(this,vt)),Module._FreeMemory()}catch(_){}}",
-      );
-    if (patched !== orig) fs.writeFileSync(webpageJsPath, patched, "utf8");
-  }
-
-  const workerJsPath = path.join(siteLibDir, "scripts", "graph-render-worker.js");
-  if (fs.existsSync(workerJsPath)) {
-    const orig = fs.readFileSync(workerJsPath, "utf8");
-    const patched = orig
-      .replace(
-        'fontFamily:"Arial"',
-        'fontFamily:\'-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif\'',
-      )
-      .replace("(t-4)/8-1/T/6*.9", "(t-3.1)/5.5-1/T/8*.7")
-      .replace(
-        "fill:invertColor(x.background,!0)",
-        "fill:(x.text!=null?toHexString(x.text):invertColor(x.background,!0))",
-      )
-      .replace(
-        "e.style.fill=invertColor(x.background,!0)",
-        "e.style.fill=(x.text!=null?toHexString(x.text):invertColor(x.background,!0))",
-      );
-    if (patched !== orig) fs.writeFileSync(workerJsPath, patched, "utf8");
-  }
 }
 
 function renderPermalinkRedirectStub(fromRelUnderDist, targetUrlUnderDist, title) {
@@ -581,9 +235,12 @@ export function postprocessExportedSite({
   extraMathJaxCss = "",
   previousManifest = null,
   buildVer = String(Math.floor(Date.now() / 1000)),
+  appliedPatches = [],
+  referencedAssets = new Map(),
   quiet = false,
 }) {
   const postsDir = path.join(stagingDir, "posts");
+  inventory(postsDir);
   const siteLibDir = path.join(postsDir, "site-lib");
   const metaPath = path.join(siteLibDir, "metadata.json");
   if (!fs.existsSync(metaPath)) {
@@ -602,12 +259,13 @@ export function postprocessExportedSite({
     path.join(siteLibDir, "scripts", "blog-enhance.js"),
   );
   const customHeadInc = path.join(siteLibDir, "html", "custom-head-content-content.html");
-  if (!fs.existsSync(customHeadInc)) fs.writeFileSync(customHeadInc, "", "utf8");
+  fs.writeFileSync(customHeadInc, "", "utf8");
 
   const exportMeta = JSON.parse(fs.readFileSync(metaPath, "utf8"));
   const sourceToExport = new Map();
   for (const [expKey, info] of Object.entries(exportMeta.webpages || {})) {
     if (info?.sourcePath) {
+      if (sourceToExport.has(info.sourcePath.normalize("NFC"))) throw Error("重复导出源文件");
       sourceToExport.set(info.sourcePath.normalize("NFC"), {
         ...info,
         exportPath: (info.exportPath || expKey).normalize("NFC"),
@@ -623,6 +281,12 @@ export function postprocessExportedSite({
       throw new Error(`Obsidian 导出结果缺少已发布文章: ${note.key}（请运行全量导出重试）`);
     }
     const expRel = info.exportPath.replaceAll("\\", "/");
+    if (!expRel.endsWith(".html") || /[?#:]/.test(expRel) ||
+        expRel.split("/").some((part) => !part || part.startsWith(".")) ||
+        expRel.startsWith("site-lib/") || publishedExportMap.has(expRel.toLowerCase()) ||
+        exportMeta.webpages[expRel]?.sourcePath?.normalize("NFC") !== note.key.normalize("NFC")) {
+      throw Error("非法或冲突的导出路径 " + expRel);
+    }
     const htmlFile = path.join(postsDir, expRel);
     if (!fs.existsSync(htmlFile)) {
       throw new Error(`导出 HTML 文件不存在: posts/${expRel}`);
@@ -637,18 +301,7 @@ export function postprocessExportedSite({
 
   const publishedExportSet = new Set(notes.map((n) => n.exportRel));
 
-  // Remove any stale unexported .html files that are not in publishedExportSet
-  const existingPostsFiles = new Set();
-  for (const rel of fs.readdirSync(postsDir, { recursive: true })) {
-    const posixRel = String(rel).replaceAll("\\", "/").normalize("NFC");
-    const full = path.join(postsDir, rel);
-    if (!fs.lstatSync(full).isFile()) continue;
-    if (posixRel.endsWith(".html") && !posixRel.startsWith("site-lib/") && !publishedExportSet.has(posixRel)) {
-      fs.unlinkSync(full);
-      continue;
-    }
-    existingPostsFiles.add(posixRel);
-  }
+  const existingPostsFiles = pruneExport(postsDir, exportMeta, publishedExportSet, referencedAssets);
 
   if (!quiet) {
     console.log("[2/3] 正在合并全量 MathJax 字形表并增强单篇阅读页排版、公式引用与块锚点...");
@@ -670,52 +323,21 @@ export function postprocessExportedSite({
       .replace(PREVNEXT_INJECT_RE, "")
       .replace(COMMENTS_INJECT_RE, "")
       .replace(/(?: has-blog-masthead)+/g, "");
+    const diagrams = note.rawBody.match(/^\s*(?:>\s*)*(?:`{3,}|~{3,})mermaid\b/gm)?.length || 0;
+    const rendered = content.match(/<div\b[^>]*class="mermaid(?: [^"]*)?"[^>]*>\s*<svg\b/gi)?.length || 0;
+    if (rendered < diagrams) throw Error(`Mermaid 导出不完整 ${note.key} (${rendered}/${diagrams})，请检查渲染和补丁`);
+    if (/<mjx-c\b/i.test(content) && !glyphCount) throw Error("MathJax 字形缺失，请检查并更新补丁");
     content = repairEquationCitations(content, note.exportRel, note.diagnostics.brokenRefs);
+    if (/class="em-math-citation-container"/.test(content)) throw Error("公式引用结构已变化，请更新补丁 " + note.key);
     content = injectBlockReferenceIds(content, note.rawBody, note.exportRel);
     rawHtmlMap.set(note.exportRel, content);
     anchorIndexes.set(note.exportRel, buildPageAnchorIndex(content));
   }
 
-  // Scrub metadata.json so zero unpublished notes or private descriptions leak
-  const keepMetaPath = (p) => {
-    const base = String(p ?? "").split("#")[0].normalize("NFC");
-    return !base || publishedExportSet.has(base) || (!base.endsWith(".html") && existingPostsFiles.has(base));
-  };
-  const nextWebpages = {};
-  for (const note of notes) {
-    const w = exportMeta.webpages?.[note.exportRel];
-    if (!w) continue;
-    w.links = (w.links || []).filter(keepMetaPath);
-    w.backlinks = (w.backlinks || []).filter(keepMetaPath);
-    if (typeof w.description === "string" && w.description.includes("<a")) {
-      w.description = sanitizeAndResolveHtmlLinks({
-        htmlText: w.description,
-        expRel: note.exportRel,
-        rawBody: note.rawBody,
-        publishedExportMap,
-        existingPostsFiles,
-        anchorIndexes,
-        publicLabels: config.public_labels || {},
-      });
-    }
-    nextWebpages[note.exportRel] = w;
-  }
-  exportMeta.webpages = nextWebpages;
-  exportMeta.shownInTree = (exportMeta.shownInTree || []).filter(keepMetaPath);
-  exportMeta.allFiles = (exportMeta.allFiles || []).filter(keepMetaPath);
-  if (exportMeta.fileInfo) {
-    for (const k of Object.keys(exportMeta.fileInfo)) {
-      if (!keepMetaPath(k)) delete exportMeta.fileInfo[k];
-    }
-  }
-  if (exportMeta.sourceToTarget) {
-    for (const [src, target] of Object.entries(exportMeta.sourceToTarget)) {
-      if (!keepMetaPath(target)) delete exportMeta.sourceToTarget[src];
-    }
-  }
-  fs.writeFileSync(metaPath, JSON.stringify(exportMeta), "utf8");
+  const publicMeta = publicMetadata(exportMeta, notes, existingPostsFiles, config);
+  fs.writeFileSync(metaPath, JSON.stringify(publicMeta), "utf8");
 
-  patchWebpageRuntimeScripts(siteLibDir, buildVer);
+  if (notes.length) appliedPatches.push(...patchWebpageRuntimeScripts(siteLibDir, buildVer, exportMeta.pluginVersion));
 
   const posts = notes.map((n) => n.post);
   fs.writeFileSync(
@@ -761,7 +383,14 @@ export function postprocessExportedSite({
       /src="site-lib\/scripts\/webpage\.js(?:\?v=[^"]*)?"/,
       `src="site-lib/scripts/webpage.js?v=${buildVer}"`,
     );
-    content = content.replace(MJX_STYLE_RE, "");
+    if (!content.includes('id="navbar"') || !content.includes("markdown-preview-sizer") ||
+        !content.includes("site-lib/scripts/webpage.js")) {
+      throw Error(`Webpage HTML Export ${exportMeta.pluginVersion} 页面结构已变化，请更新补丁 ${note.key}`);
+    }
+    content = content.replace(MJX_STYLE_RE, "")
+      .replace(/\sfilesource=(?:"[^"]*"|'[^']*')/gi, "")
+      .replace(/<meta (?:name="description"|property="og:description") content="[^"]*">/gi,
+        (tag) => tag.replace(/content="[^"]*"/, () => `content="${esc(p.summary)}"`));
 
     const headSnippet = `<!-- BLOG-HEAD-START -->
 <link rel="stylesheet" href="site-lib/styles/mathjax-complete.css?v=${buildVer}">
@@ -877,9 +506,12 @@ export function postprocessExportedSite({
   }
 
   // Emit stable posts/<slug>.html permalink stubs + moved-file historical redirects
-  const occupiedRelUnderDist = new Set(notes.map((n) => `posts/${n.exportRel}`));
+  const occupiedRelUnderDist = new Set(notes.map((n) => `posts/${n.exportRel.toLowerCase()}`));
   for (const note of notes) {
     const slugRel = `posts/${note.slug}.html`;
+    if (publishedExportMap.has(`${note.slug}.html`) && note.exportRel.toLowerCase() !== `${note.slug}.html`) {
+      throw Error("固定链接与其他文章的原生路径冲突 " + slugRel);
+    }
     if (!occupiedRelUnderDist.has(slugRel)) {
       const stubFull = path.join(stagingDir, slugRel);
       fs.mkdirSync(path.dirname(stubFull), { recursive: true });
@@ -900,8 +532,10 @@ export function postprocessExportedSite({
       if (
         oldRel.startsWith("posts/") &&
         oldRel.endsWith(".html") &&
-        !oldRel.includes("..") &&
-        !occupiedRelUnderDist.has(oldRel)
+        !oldRel.startsWith("posts/site-lib/") &&
+        !oldRel.includes("\\") && !oldRel.includes(":") &&
+        oldRel.split("/").every((part) => part && !part.startsWith(".")) &&
+        !occupiedRelUnderDist.has(oldRel.toLowerCase())
       ) {
         const stubFull = path.join(stagingDir, oldRel);
         fs.mkdirSync(path.dirname(stubFull), { recursive: true });
@@ -910,7 +544,7 @@ export function postprocessExportedSite({
           renderPermalinkRedirectStub(oldRel, cur.post.url, cur.post.title),
           "utf8",
         );
-        occupiedRelUnderDist.add(oldRel);
+        occupiedRelUnderDist.add(oldRel.toLowerCase());
       }
     }
   }

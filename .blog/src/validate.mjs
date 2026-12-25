@@ -27,20 +27,28 @@ export function validatePages(pages, exists) {
     const ids = new Set();
     targets.set(file, ids);
     const docUrl = "https://local.invalid/" + file;
-    const baseMatch = html.match(/<base\s+[^>]*href="([^"]*)"/i);
+    const baseMatch = html.match(/<base\s+[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
     let baseUrl = docUrl;
     if (baseMatch) {
+      const href = baseMatch[1] ?? baseMatch[2] ?? baseMatch[3];
       try {
-        baseUrl = new URL(decodeHtmlEntities(baseMatch[1]), docUrl).href;
+        const base = new URL(decodeHtmlEntities(href), docUrl);
+        if (base.origin !== "https://local.invalid") throw Error("外部 base");
+        baseUrl = base.href;
       } catch {
-        errors.push(file + " 无效 base " + baseMatch[1]);
+        errors.push(file + " 无效 base " + href);
       }
     }
     for (const [tag] of html.matchAll(/<[a-z][^>]*>/gi)) {
       const isBaseTag = /^<base\b/i.test(tag);
-      for (const [, attr, value] of tag.matchAll(/\s(id|href|src)="([^"]*)"/gi)) {
-        if (isBaseTag && attr.toLowerCase() === "href") continue;
+      for (const [, name, double, single, bare] of tag.matchAll(/\s(id|href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
+        const value = double ?? single ?? bare;
+        const attr = name.toLowerCase();
+        if (isBaseTag && attr === "href") continue;
         const text = decodeHtmlEntities(value);
+        if (attr !== "id" && /^(?:javascript|vbscript|file|obsidian|app):/i.test(text.replace(/[\s\x00-\x1f]/g, ""))) {
+          errors.push(file + " 不允许的链接协议");
+        }
         if (attr === "id") {
           if (ids.has(text)) errors.push(file + " 重复 ID " + text);
           ids.add(text);
@@ -49,7 +57,9 @@ export function validatePages(pages, exists) {
         }
       }
     }
-    if (html.includes('class="math-error"')) errors.push(file + " 公式未渲染");
+    if (/<div\b[^>]*class="mermaid(?: [^"]*)?"[^>]*>\s*(?!\s*<svg\b)/i.test(html) ||
+        /class="language-mermaid"/i.test(html)) errors.push(file + " Mermaid 未渲染");
+    if (/<mjx-merror\b|class="[^"]*\bmath-error\b/i.test(html)) errors.push(file + " 公式未渲染");
   }
   for (const [file, text, base] of links) {
     try {
@@ -71,6 +81,12 @@ export function validateOutput(dir) {
   const pages = new Map();
   for (const file of fs.readdirSync(dir, { recursive: true })) {
     const posixFile = String(file).replaceAll("\\", "/").normalize("NFC");
+    if (/\.(?:html|json|css|xml|svg|js)$/i.test(posixFile)) {
+      const text = fs.readFileSync(path.join(dir, file), "utf8");
+      if (/(?:file:\/\/\/|\/(?:Users|home)\/[^/<>\s]+\/|[A-Z]:[\\/]Users[\\/]|(?:^|[/"'])\.obsidian\/)/i.test(text)) {
+        throw Error("产物包含本机路径 " + posixFile);
+      }
+    }
     if (posixFile.endsWith(".html") && !posixFile.startsWith("posts/site-lib/")) {
       pages.set(posixFile, fs.readFileSync(path.join(dir, file), "utf8"));
     }

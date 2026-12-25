@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,7 +8,7 @@ import { esc } from "../web/matching.js";
 import { loadPublishedNotes } from "./content.mjs";
 import { createAssetResolver } from "./assets.mjs";
 import { analyzePublishedNotes } from "./analyzer.mjs";
-import { exportPublishedNotesViaObsidian, captureLiveMathJaxCss } from "./exporter.mjs";
+import { exportPublishedNotesViaObsidian } from "./exporter.mjs";
 import { postprocessExportedSite } from "./postprocess.mjs";
 import { loadAndVerifyPatches } from "../patches/index.mjs";
 
@@ -113,15 +114,16 @@ function writeShell(outDir, posts, config) {
   fs.writeFileSync(path.join(outDir, ".nojekyll"), "");
 }
 
+export const fingerprint = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+
 export function buildManifestPayload(analysis, headSha = "") {
   return {
-    version: 1,
+    version: 2,
     generatedAt: new Date().toISOString(),
     headSha,
-    config: analysis.config,
+    configHash: fingerprint(analysis.config),
     notes: analysis.notes.map((n) => ({
       slug: n.slug,
-      key: n.key,
       signature: n.signature,
       exportUrl: n.post.url,
       post: {
@@ -133,7 +135,7 @@ export function buildManifestPayload(analysis, headSha = "") {
       },
     })),
     referencedAssets: Object.fromEntries(
-      [...analysis.referencedAssets.entries()].sort(([a], [b]) => a.localeCompare(b)),
+      [...analysis.referencedAssets].map(([key, hash]) => [fingerprint(key), hash]).sort(([a], [b]) => a.localeCompare(b)),
     ),
   };
 }
@@ -141,10 +143,10 @@ export function buildManifestPayload(analysis, headSha = "") {
 export function manifestToBaseline(manifest) {
   if (!manifest || typeof manifest !== "object") return null;
   return {
-    config: manifest.config || {},
+    configHash: manifest.configHash || fingerprint(manifest.config || {}),
+    hashedAssets: manifest.version === 2,
     notes: (manifest.notes || []).map((n) => ({
       slug: n.slug,
-      key: n.key,
       signature: n.signature,
       exportUrl: n.exportUrl,
       post: n.post || { title: n.title || n.slug },
@@ -214,9 +216,16 @@ export async function buildSite({
 }) {
   outDir = outputPath(outDir);
   const analysis = await analyzeSite({ reader, config, patchesDir });
+  const blockers = analysis.notes.flatMap((note) =>
+    [...note.diagnostics.brokenRefs, ...note.diagnostics.formulaWarnings]
+      .filter((msg) => !/^(?:缺失章节锚点|缺失公式编号|缺失脚注定义|重复脚注定义) · /.test(msg))
+      .map((msg) => `${note.key} · ${msg}`),
+  );
+  if (blockers.length) throw Error("发布内容检查失败\n" + blockers.join("\n"));
   const parentDir = path.dirname(outDir);
   fs.mkdirSync(parentDir, { recursive: true });
   const stagingDir = fs.mkdtempSync(path.join(parentDir, ".build-"));
+  let batch;
   try {
     const stagingPostsDir = path.join(stagingDir, "posts");
     let extraMathJaxCss = "";
@@ -227,17 +236,18 @@ export async function buildSite({
         config,
       });
     } else if (analysis.notes.length > 0) {
-      await exportPublishedNotesViaObsidian({
+      batch = await exportPublishedNotesViaObsidian({
         vaultRoot: reader.root || vaultRoot,
         cacheDir,
         targetPostsDir: stagingPostsDir,
-        publishedKeys: analysis.notes.map((n) => n.key),
-        siteTitle: config.site_title,
+        notes: analysis.notes,
+        config,
+        referencedAssets: analysis.referencedAssets,
         skipExport,
         forceFullExport,
         quiet,
       });
-      extraMathJaxCss = captureLiveMathJaxCss(reader.root || vaultRoot);
+      extraMathJaxCss = batch.css;
     } else {
       fs.mkdirSync(path.join(stagingPostsDir, "site-lib"), { recursive: true });
       fs.writeFileSync(
@@ -265,6 +275,8 @@ export async function buildSite({
       config,
       extraMathJaxCss,
       previousManifest,
+      appliedPatches: analysis.appliedPatches,
+      referencedAssets: analysis.referencedAssets,
       quiet,
     });
 
@@ -294,8 +306,10 @@ export async function buildSite({
     );
 
     validateOutput(stagingDir);
+    batch?.commit?.();
     installOutput(stagingDir, outDir);
   } catch (error) {
+    batch?.discard?.();
     fs.rmSync(stagingDir, { recursive: true, force: true });
     throw error;
   }

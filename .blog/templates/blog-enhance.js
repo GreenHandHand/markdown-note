@@ -8,7 +8,26 @@
    - Lightbox, Giscus Lazy-Load & Shared Global ⌘K Integration
    ========================================================================== */
 (function () {
+  let prefs, tocObserver, commentsObserver, tocTimer;
+  const scroller = () => document.querySelector("#center-content > .obsidian-document");
+
+  async function copyText(button, text) {
+    const original = button.dataset.label ||= button.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      button.textContent = "Copied ✓";
+    } catch {
+      button.textContent = "请手动复制";
+    }
+    setTimeout(() => { button.textContent = original; }, 1500);
+  }
+
   function initEnhancements() {
+    clearTimeout(tocTimer);
+    tocObserver?.disconnect();
+    commentsObserver?.disconnect();
+    document.querySelector("#readerPrefsPopover")?.classList.remove("open");
+    document.querySelectorAll("#outline .blog-toc-active").forEach((el) => el.classList.remove("blog-toc-active"));
     const here = document.querySelector(".blog-article-masthead .meta-cat");
     const breadcrumb = document.querySelector(".blog-breadcrumbs a:not(.bc-brand)");
     if (here && breadcrumb) {
@@ -24,11 +43,13 @@
       document.body.classList.toggle("theme-light", savedTheme === "light");
     }
 
-    const docScroller = document.querySelector("#center-content > .obsidian-document");
+    const docScroller = scroller();
     const sizer = document.querySelector(".markdown-preview-sizer");
     if (sizer && sizer.classList.contains("has-blog-masthead")) {
       const firstBodyH1 = sizer.querySelector(":scope > .el-h1");
-      if (firstBodyH1) firstBodyH1.classList.add("blog-dup-h1");
+      if (firstBodyH1 && firstBodyH1.textContent.trim() === pageTitle?.textContent.trim()) {
+        firstBodyH1.classList.add("blog-dup-h1");
+      }
     }
 
     // 1. Apply Persisted Reader Preferences & Inject "Aa" Control in Top Header
@@ -36,7 +57,7 @@
     let initFont = localStorage.getItem("blog_font_preset") || "songti-georgia";
     if (!validFonts.includes(initFont)) initFont = "songti-georgia";
 
-    const prefs = {
+    prefs ??= {
       size: localStorage.getItem("reader_size") || "md",
       width: localStorage.getItem("reader_width") || "normal",
       font: initFont,
@@ -174,26 +195,26 @@
       topBtn.title = "回到顶部";
       topBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>`;
       topBtn.addEventListener("click", () => {
-        if (docScroller) docScroller.scrollTo({ top: 0, behavior: "smooth" });
+        scroller()?.scrollTo({ top: 0, behavior: "smooth" });
       });
       document.body.appendChild(topBtn);
     }
 
-    if (docScroller && docScroller.dataset.scrollBound !== "1") {
-      docScroller.dataset.scrollBound = "1";
-      docScroller.addEventListener(
-        "scroll",
-        () => {
-          const max = docScroller.scrollHeight - docScroller.clientHeight;
-          const pct = max > 0 ? Math.min(100, Math.max(0, (docScroller.scrollTop / max) * 100)) : 0;
-          const curBar = document.getElementById("blog-progress-bar");
-          const curTel = document.querySelector("#outline .spine-telemetry");
-          if (curBar) curBar.style.width = pct.toFixed(1) + "%";
-          if (curTel) curTel.textContent = Math.round(pct) + "%";
-          topBtn.classList.toggle("visible", docScroller.scrollTop > 360);
-        },
-        { passive: true },
-      );
+    if (docScroller) {
+      const updateProgress = () => {
+        const max = docScroller.scrollHeight - docScroller.clientHeight;
+        const pct = max > 0 ? Math.min(100, Math.max(0, (docScroller.scrollTop / max) * 100)) : 0;
+        const curBar = document.getElementById("blog-progress-bar");
+        const curTel = document.querySelector("#outline .spine-telemetry");
+        if (curBar) curBar.style.width = pct.toFixed(1) + "%";
+        if (curTel) curTel.textContent = Math.round(pct) + "%";
+        topBtn.classList.toggle("visible", docScroller.scrollTop > 360);
+      };
+      if (docScroller.dataset.scrollBound !== "1") {
+        docScroller.dataset.scrollBound = "1";
+        docScroller.addEventListener("scroll", updateProgress, { passive: true });
+      }
+      updateProgress();
     }
 
     // 3. Theme Toggle Sync (+ Giscus & Native WASM Graph live color sync)
@@ -267,10 +288,10 @@
     // 4. Lazy-load Giscus Comments
     const commentBox = document.getElementById("blog-comments");
     if (commentBox && commentBox.getAttribute("data-configured") === "true") {
-      let giscusLoaded = false;
+
       const mountGiscus = () => {
-        if (giscusLoaded) return;
-        giscusLoaded = true;
+        if (!commentBox.isConnected || commentBox.dataset.mounted) return;
+        commentBox.dataset.mounted = "1";
         const isDark = document.body.classList.contains("theme-dark");
         const initTheme = isDark
           ? commentBox.getAttribute("data-theme-dark") || "noborder_dark"
@@ -304,6 +325,7 @@
           },
           { root: docScroller, rootMargin: "380px 0px" },
         );
+        commentsObserver = cObs;
         cObs.observe(commentBox);
       } else {
         mountGiscus();
@@ -311,12 +333,13 @@
     }
 
     // 5. Rauno Ruler-Tick TOC Scrollspy
-    setTimeout(() => {
-      if (docScroller && sizer) {
+    tocTimer = setTimeout(() => {
+      if (docScroller?.isConnected && sizer && "IntersectionObserver" in window) {
         const headings = Array.from(sizer.querySelectorAll("h2[id], h3[id]"));
         const tocLinks = new Map();
         document.querySelectorAll("#outline a.tree-item-self[data-path^='#']").forEach((a) => {
-          const id = decodeURIComponent(a.getAttribute("data-path").slice(1));
+          let id = a.getAttribute("data-path").slice(1);
+          try { id = decodeURIComponent(id); } catch {}
           tocLinks.set(id, a);
         });
 
@@ -332,6 +355,7 @@
             },
             { root: docScroller, rootMargin: "-55px 0px -74% 0px", threshold: 0 },
           );
+          tocObserver = observer;
           headings.forEach((h) => observer.observe(h));
         }
       }
@@ -388,12 +412,7 @@
       btn.textContent = "Copy";
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
-        navigator.clipboard.writeText(code.innerText).then(() => {
-          btn.textContent = "Copied ✓";
-          setTimeout(() => {
-            btn.textContent = "Copy";
-          }, 1500);
-        });
+        copyText(btn, code.innerText);
       });
       barEl.appendChild(btn);
       pre.appendChild(barEl);
@@ -413,12 +432,7 @@
       btn.title = "点击复制该公式的 LaTeX 源码";
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
-        navigator.clipboard.writeText(latex.trim()).then(() => {
-          btn.textContent = "Copied ✓";
-          setTimeout(() => {
-            btn.textContent = "TeX";
-          }, 1400);
-        });
+        copyText(btn, latex.trim());
       });
       block.appendChild(btn);
     });
@@ -604,7 +618,8 @@
       !window.__blogSpaHooked
     ) {
       window.__blogSpaHooked = true;
-      ObsidianSite.onDocumentLoad(() => {
+      ObsidianSite.onDocumentLoad((doc) => {
+        if (doc?.isMainDocument === false) return;
         requestAnimationFrame(initEnhancements);
       });
     }

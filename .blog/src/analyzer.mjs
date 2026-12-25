@@ -334,6 +334,7 @@ export function analyzePublishedNotes(publishedRecords, config, assetResolver) {
       key: record.key,
       slug: record.slug,
       rawBody: record.rawBody,
+      sourceHash: record.contentHash,
       noFenceBody: noFence,
       meta: fm,
       publicLabels,
@@ -428,6 +429,7 @@ export function analyzePublishedNotes(publishedRecords, config, assetResolver) {
           // Embedded markdown note ![[note]]
           const target = findPublishedTarget(note, notes, cleanTarget.split("#")[0]);
           if (!target) {
+            note.diagnostics.brokenRefs.add("未发布嵌入 · " + cleanTarget);
             note.diagnostics.unselectedLinks.add(`未收录双链 · ${basenameNoExt(cleanTarget.split("#")[0])}`);
           }
         }

@@ -1,3 +1,6 @@
+import { inspectPlugins } from "../patches/upstream.mjs";
+import { verifyOutput } from "./output.mjs";
+import { validateOutput } from "./validate.mjs";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -19,6 +22,7 @@ import {
   checkPageLinks,
   buildSite,
   manifestToBaseline,
+  fingerprint,
 } from "./site.mjs";
 
 const MIME_TYPES = {
@@ -52,6 +56,12 @@ function git(repoDir, args, allowFailure = false) {
   }
 }
 
+export function pagesRemote() {
+  const name = process.env.BLOG_PAGES_REMOTE || "origin";
+  if (!/^[a-zA-Z0-9][\w.-]*$/.test(name) || name.includes("..")) throw Error("无效的 Pages 远端名称");
+  return name;
+}
+
 export function detectBaselineRef(repoDir, explicitBase = null) {
   if (explicitBase) {
     const sha = git(repoDir, ["rev-parse", "--verify", explicitBase], true);
@@ -59,10 +69,9 @@ export function detectBaselineRef(repoDir, explicitBase = null) {
     return { ref: explicitBase, sha };
   }
   for (const candidate of [
-    "refs/remotes/origin/gh-pages",
-    "refs/heads/gh-pages",
-    "refs/remotes/origin/blog",
-    "refs/heads/blog",
+    `refs/remotes/${pagesRemote()}/gh-pages`,
+    ...(pagesRemote() === "origin"
+      ? ["refs/heads/gh-pages", "refs/remotes/origin/blog", "refs/heads/blog"] : []),
   ]) {
     const sha = git(repoDir, ["rev-parse", "--verify", candidate], true);
     if (sha) return { ref: candidate.replace(/^refs\/(?:remotes|heads)\//, ""), sha };
@@ -122,19 +131,22 @@ export function computeReleaseDiff(current, baseline) {
   const curAssets = current.referencedAssets || new Map();
   const baseAssets = baseline?.referencedAssets || new Map();
   const changedAssets = [];
+  const currentKeys = new Set();
   for (const [assetPath, hash] of curAssets.entries()) {
-    if (!baseAssets.has(assetPath)) changedAssets.push({ path: assetPath, change: "+" });
-    else if (baseAssets.get(assetPath) !== hash) changedAssets.push({ path: assetPath, change: "~" });
+    const key = baseline?.hashedAssets ? fingerprint(assetPath) : assetPath;
+    currentKeys.add(key);
+    if (!baseAssets.has(key)) changedAssets.push({ path: assetPath, change: "+" });
+    else if (baseAssets.get(key) !== hash) changedAssets.push({ path: assetPath, change: "~" });
   }
   for (const [assetPath] of baseAssets.entries()) {
-    if (!curAssets.has(assetPath)) changedAssets.push({ path: assetPath, change: "-" });
+    if (!currentKeys.has(assetPath)) changedAssets.push({ path: assetPath, change: "-" });
   }
   return {
     added,
     updated,
     removed,
     changedAssets,
-    siteChanged: !!baseline && JSON.stringify(current.config) !== JSON.stringify(baseline.config),
+    siteChanged: !!baseline && fingerprint(current.config) !== (baseline.configHash || fingerprint(baseline.config)),
     warnings: current.warnings || [],
     brokenRefs: current.brokenRefs || [],
     unselectedLinks: current.unselectedLinks || [],
@@ -174,6 +186,7 @@ export async function runCheck({
   remoteBaseline = undefined,
 } = {}) {
   const ws = inspectGitWorkspace(repoDir);
+  if (repoDir === vaultRoot) inspectPlugins(repoDir);
   const worktreeReader = createWorktreeGitReader(repoDir);
   const untrackedPublished = findUntrackedPublishedNotes(worktreeReader);
   const currentReader = useHead
@@ -274,47 +287,48 @@ export async function runCheck({
   };
 }
 
-/**
- * Push `distDir` as a single-commit orphan Git tree to `origin` `refs/heads/gh-pages`
- * using a temporary `--git-dir` so `.blog/dist` stays completely free of `.git` metadata
- * and `gh-pages` never accumulates HTML history bloat.
- */
-export function deployDistToGhPages({
-  repoDir,
-  distDir,
-  headSha = "",
-  remoteName = "origin",
-  targetBranch = "gh-pages",
-}) {
-  const remoteUrl = git(repoDir, ["remote", "get-url", remoteName]);
-  const userName = git(repoDir, ["config", "user.name"], true) || "Blog Publisher";
-  const userEmail = git(repoDir, ["config", "user.email"], true) || "blog@localhost";
+function deployDistToGhPages({ repoDir, distDir, headSha, remoteName, approvedUrl, expectedSha }) {
+  if (pagesUrl(repoDir, remoteName) !== approvedUrl) throw Error("发布远端已变化，请重新检查");
+  verifyOutput(distDir);
+  validateOutput(distDir);
+  const manifest = JSON.parse(fs.readFileSync(path.join(distDir, "manifest.json"), "utf8"));
+  if (manifest.version !== 2 || manifest.headSha !== headSha || !fs.existsSync(path.join(distDir, ".nojekyll"))) {
+    throw Error("发布产物与确认的版本不一致");
+  }
   const tmpGitDir = fs.mkdtempSync(path.join(os.tmpdir(), "blog-gh-pages-git-"));
+  const env = { ...process.env };
+  for (const key of ["AUTHOR", "COMMITTER"]) {
+    env[`GIT_${key}_NAME`] = "Blog Publisher";
+    env[`GIT_${key}_EMAIL`] = "blog@localhost";
+  }
   try {
     const g = (...args) =>
       execFileSync("git", [`--git-dir=${tmpGitDir}`, `--work-tree=${distDir}`, ...args], {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
+        env, cwd: repoDir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
       });
-    g("init", "-b", targetBranch);
-    g("config", "user.name", userName);
-    g("config", "user.email", userEmail);
-    g("add", "-A", "--", ":(exclude).DS_Store", ":(exclude)**/.DS_Store");
-    const shortSha = headSha ? headSha.slice(0, 7) : new Date().toISOString().slice(0, 16);
-    g("commit", "--allow-empty", "-m", `deploy blog (${shortSha})`);
-    execFileSync(
-      "git",
-      [`--git-dir=${tmpGitDir}`, "push", "--force", remoteUrl, `HEAD:refs/heads/${targetBranch}`],
-      { stdio: "inherit" },
-    );
+    g("init", "-b", "gh-pages");
+    g("config", "core.autocrlf", "false");
+    g("add", "-f", "-A", "--", ":(exclude).blog-output-v1", ":(exclude).DS_Store", ":(exclude)**/.DS_Store");
+    g("commit", "--no-gpg-sign", "-m", `deploy blog (${headSha.slice(0, 7)})`);
+    verifyOutput(distDir);
+    try {
+      g("push", `--force-with-lease=refs/heads/gh-pages:${expectedSha}`, "--", approvedUrl, "HEAD:refs/heads/gh-pages");
+    } catch (error) {
+      const detail = String(error.stderr || "").replaceAll(approvedUrl, remoteName);
+      throw Error(`推送失败，请检查远端是否已更新及发布权限。\n${detail}`);
+    }
   } finally {
     fs.rmSync(tmpGitDir, { recursive: true, force: true });
   }
-  git(
-    repoDir,
-    ["fetch", "--no-tags", remoteName, `+refs/heads/${targetBranch}:refs/remotes/${remoteName}/${targetBranch}`],
-    true,
-  );
+  git(repoDir, ["fetch", "--no-tags", remoteName, `+refs/heads/gh-pages:refs/remotes/${remoteName}/gh-pages`], true);
+}
+
+function pagesUrl(repoDir, remoteName) {
+  const url = git(repoDir, ["remote", "get-url", remoteName]);
+  if (git(repoDir, ["remote", "get-url", "--push", "--all", remoteName]) !== url) {
+    throw Error("Pages 远端读取和推送地址必须一致，请单独配置一个远端");
+  }
+  return url;
 }
 
 export async function runRelease({
@@ -329,7 +343,9 @@ export async function runRelease({
   forceFullExport = false,
   exportPosts = null,
 } = {}) {
-  let remoteBaseline;
+  const remoteName = pagesRemote();
+  let remoteBaseline, approvedUrl;
+  let expectedSha = "";
   if (!dryRun) {
     const ws = inspectGitWorkspace(repoDir);
     if (ws.branch !== "master") {
@@ -347,28 +363,26 @@ export async function runRelease({
       );
     }
     if (explicitBase) throw Error("--base 仅适用于检查或预演");
-    const remotes = (git(repoDir, ["remote"], true) || "").split("\n").filter(Boolean);
-    if (remotes.includes("origin")) {
-      const ghPagesRef = git(repoDir, ["ls-remote", "--heads", "origin", "refs/heads/gh-pages"], true);
-      remoteBaseline = null;
-      if (ghPagesRef) {
-        git(repoDir, ["fetch", "--no-tags", "origin", "+refs/heads/gh-pages:refs/remotes/origin/gh-pages"]);
-        remoteBaseline = detectBaselineRef(repoDir, "refs/remotes/origin/gh-pages");
-      } else {
-        const legacyBlogRef = git(repoDir, ["ls-remote", "--heads", "origin", "refs/heads/blog"], true);
-        if (legacyBlogRef) {
-          git(repoDir, ["fetch", "--no-tags", "origin", "+refs/heads/blog:refs/remotes/origin/blog"]);
-          remoteBaseline = detectBaselineRef(repoDir, "refs/remotes/origin/blog");
-        }
+    approvedUrl = pagesUrl(repoDir, remoteName);
+    const branch = "refs/heads/gh-pages";
+    const ref = `refs/remotes/${remoteName}/gh-pages`;
+    const advertised = git(repoDir, ["ls-remote", "--heads", remoteName, branch]);
+    remoteBaseline = null;
+    if (advertised) {
+      expectedSha = advertised.split(/\s+/)[0];
+      git(repoDir, ["fetch", "--no-tags", remoteName, `+${branch}:${ref}`]);
+      remoteBaseline = detectBaselineRef(repoDir, ref);
+      const manifest = readManifestFromRef(repoDir, remoteBaseline.sha);
+      if (remoteBaseline.sha !== expectedSha || ![1, 2].includes(manifest?.version) ||
+          !Array.isArray(manifest.notes) || !/^[a-f0-9]{40,64}$/.test(manifest.headSha)) {
+        throw Error("gh-pages 已变化或不是本博客的部署分支，停止发布");
       }
-      const remoteMasterRef = git(repoDir, ["ls-remote", "--heads", "origin", "refs/heads/master"], true);
-      if (remoteMasterRef) {
-        git(repoDir, ["fetch", "--no-tags", "origin", "+refs/heads/master:refs/remotes/origin/master"]);
-        try {
-          execFileSync("git", ["-C", repoDir, "merge-base", "--is-ancestor", "refs/remotes/origin/master", "HEAD"]);
-        } catch {
-          throw new Error("远端 origin/master 存在本地尚未拉取的提交，无法快进更新，请先 git pull --rebase");
-        }
+    }
+    if (git(repoDir, ["remote"]).split("\n").includes("origin") &&
+        git(repoDir, ["ls-remote", "--heads", "origin", "refs/heads/master"])) {
+      git(repoDir, ["fetch", "--no-tags", "origin", "+refs/heads/master:refs/remotes/origin/master"]);
+      if (git(repoDir, ["merge-base", "--is-ancestor", "refs/remotes/origin/master", "HEAD"], true) === null) {
+        throw Error("origin/master 有未同步的提交，请先同步笔记库");
       }
     }
   }
@@ -383,6 +397,9 @@ export async function runRelease({
   });
   if (check.workspace.branch !== "master") {
     throw new Error(`当前分支为 ${check.workspace.branch}，请切回唯一写作分支 master 后再发布`);
+  }
+  if (!dryRun && check.baselineManifest && git(repoDir, ["cat-file", "-t", check.baselineManifest.headSha], true) !== "commit") {
+    throw Error("本机缺少上次部署的源提交，请先同步完整的笔记仓库历史");
   }
   if (!check.isFastForward) {
     throw new Error("已部署版本对应的提交不在当前 master 历史中，无法快进更新，请先同步远端仓库历史");
@@ -402,13 +419,12 @@ export async function runRelease({
   }
   console.log(check.report);
   if (dryRun) return check;
+  if (check.untrackedPublished.length) throw Error("未跟踪的待发布文章会被漏掉，请先提交或撤销发布标记");
   if (check.pageErrors.length) throw Error("静态页面校验失败，请先解决报告中的页面错误");
-  if (!(git(repoDir, ["remote"], true) || "").split("\n").includes("origin")) {
-    throw new Error("未配置远端仓库 origin，无法执行推送发布");
-  }
-
+  console.log(`目标 ${remoteName}/gh-pages，仅推送静态站点，当前版本 ${expectedSha || "首次部署"}`);
   const hasChanges =
     forceFullExport ||
+    check.baselineManifest?.version !== 2 ||
     check.diff.siteChanged ||
     check.diff.added.length > 0 ||
     check.diff.updated.length > 0 ||
@@ -452,16 +468,14 @@ export async function runRelease({
     exportPosts,
   });
 
-  console.log("\n正在推送 master 源码分支与单提交部署 gh-pages...");
-  execFileSync("git", ["-C", repoDir, "push", "origin", ready.headSha + ":refs/heads/master"], {
-    stdio: "inherit",
-  });
+  const after = inspectGitWorkspace(repoDir);
+  if (!after.isClean || after.headSha !== ready.headSha || after.branch !== ready.branch) {
+    throw Error("导出期间工作区发生变化，停止发布");
+  }
   deployDistToGhPages({
-    repoDir,
-    distDir: outDir,
-    headSha: ready.headSha,
+    repoDir, distDir: outDir, headSha: ready.headSha, remoteName, approvedUrl, expectedSha,
   });
-  console.log("发布完成！已更新 origin/master 与单提交静态站点分支 origin/gh-pages。");
+  console.log(`已更新 ${remoteName}/gh-pages。`);
   return { ...check, pushed: true };
 }
 
@@ -481,6 +495,7 @@ export async function startPreviewServer({
     forceFullExport,
     headSha,
   });
+  const prefix = new URL(analysis.config.site_url).pathname.replace(/\/+$/, "");
   const rootReal = fs.realpathSync(outDir);
   const server = http.createServer((req, res) => {
     let rawPath;
@@ -490,14 +505,14 @@ export async function startPreviewServer({
       res.writeHead(400).end("Bad Request");
       return;
     }
-    const stripped = rawPath.replace(/^\/markdown-note(?=\/|$)/, "") || "/";
+    const stripped = rawPath.startsWith(prefix + "/") || rawPath === prefix ? rawPath.slice(prefix.length) || "/" : rawPath;
     const rel = stripped.endsWith("/") ? `${stripped}index.html` : stripped;
     const candidate = path.resolve(rootReal, "." + rel);
     if (!candidate.startsWith(rootReal + path.sep) && candidate !== rootReal) {
       res.writeHead(403).end("Forbidden");
       return;
     }
-    if (!fs.lstatSync(candidate, { throwIfNoEntry: false })?.isFile()) {
+    if (!fs.lstatSync(candidate, { throwIfNoEntry: false })?.isFile() || !fs.realpathSync(candidate).startsWith(rootReal + path.sep)) {
       res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Not Found");
       return;
     }
@@ -520,7 +535,7 @@ export async function startPreviewServer({
 
 async function cli() {
   const [cmd = "build", ...args] = process.argv.slice(2);
-  if (args.includes("--dry-run") && cmd !== "release") throw Error("--dry-run 仅适用于 release");
+  if (args.includes("--dry-run") && cmd !== "release" && cmd !== "redeploy") throw Error("--dry-run 仅适用于 release");
   const outIdx = args.indexOf("--out");
   const outDir = outIdx >= 0 ? path.resolve(args[outIdx + 1]) : path.join(blogRoot, "dist");
   const baseIdx = args.indexOf("--base");
@@ -532,15 +547,6 @@ async function cli() {
     const items = backfillMissingMetadata(vaultRoot);
     for (const item of items) console.log("已补全", item.key, item.date, item.slug);
     console.log("共补全", items.length, "篇。请检查并提交后再发布。");
-    return;
-  }
-  if (cmd === "redeploy") {
-    if (!fs.existsSync(path.join(outDir, "index.html"))) {
-      throw new Error("未找到本地构建产物 dist/index.html，请先运行 npm run build 或 npm run release");
-    }
-    const headSha = git(vaultRoot, ["rev-parse", "HEAD"], true) || "";
-    deployDistToGhPages({ repoDir: vaultRoot, distDir: outDir, headSha });
-    console.log("已将本地 dist 重新单提交推送至 origin/gh-pages。");
     return;
   }
   if (cmd === "build") {
@@ -583,13 +589,14 @@ async function cli() {
     console.log(check.report);
     return;
   }
-  if (cmd === "release") {
+  if (cmd === "release" || cmd === "redeploy") {
+    if (skipExport) throw Error("发布不支持跳过原生导出");
     await runRelease({
       outDir,
       dryRun: args.includes("--dry-run"),
       autoYes: args.includes("--yes"),
       explicitBase,
-      forceFullExport,
+      forceFullExport: forceFullExport || cmd === "redeploy",
     });
     return;
   }

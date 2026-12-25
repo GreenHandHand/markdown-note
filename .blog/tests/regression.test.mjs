@@ -80,11 +80,11 @@ test("a website-only change or changed public metadata triggers a release diff",
   git("add", "-A");
   git("commit", "-m", "initial");
   git("branch", "blog");
-  assert.equal((await runCheck({ repoDir })).diff.siteChanged, false);
+  assert.equal((await runCheck({ repoDir, explicitBase: "blog" })).diff.siteChanged, false);
   fs.writeFileSync(css, "body{margin:0}");
-  assert.equal((await runCheck({ repoDir })).diff.siteChanged, true);
+  assert.equal((await runCheck({ repoDir, explicitBase: "blog" })).diff.siteChanged, true);
   git("commit", "-am", "style only");
-  const check = await runCheck({ repoDir, useHead: true });
+  const check = await runCheck({ repoDir, explicitBase: "blog", useHead: true });
   assert.equal(check.diff.siteChanged, true);
   assert.equal(check.diff.updated.length, 0);
 

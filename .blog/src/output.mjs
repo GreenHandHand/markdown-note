@@ -10,15 +10,15 @@ const isIgnorableOsFile = (file) => path.basename(file) === ".DS_Store";
 const inside = (parent, child) => child === parent || child.startsWith(parent + path.sep);
 
 // Never remove unknown or externally changed files, even inside an old build.
-function inventory(dir) {
+export function inventory(dir) {
   const hash = createHash("sha256");
   for (const file of fs.readdirSync(dir, { recursive: true }).sort()) {
-    if (file === marker || isIgnorableOsFile(file)) continue;
     const full = path.join(dir, file);
     const stat = fs.lstatSync(full);
     if (stat.isSymbolicLink() || !(stat.isDirectory() || stat.isFile())) {
       throw Error("输出目录存在非普通文件：" + file);
     }
+    if (file === marker || isIgnorableOsFile(file)) continue;
     hash.update(JSON.stringify([file, stat.isDirectory() ? -1 : stat.size]));
     if (stat.isFile()) hash.update(fs.readFileSync(full));
   }
@@ -39,7 +39,7 @@ export function outputPath(value) {
   return dest;
 }
 
-function verifyOutput(dir) {
+export function verifyOutput(dir) {
   const stat = fs.lstatSync(dir, { throwIfNoEntry: false });
   if (!stat) return;
   if (!stat.isDirectory()) throw Error("输出路径必须是普通目录：" + dir);
