@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>暂未发布 · Green&#39;s Notes</title>
+  <meta name="description" content="你没有点错链接，我还没写完 XD" />
+  <link rel="alternate" type="application/rss+xml" title="Green&#39;s Notes RSS" href="rss.xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/style.css" />
+  <link rel="stylesheet" href="assets/theme.css" />
+  <script src="assets/preferences.js"></script>
+  <script src="assets/posts.js"></script>
+  <script type="module" src="assets/search.js"></script>
+
+  <meta name="robots" content="noindex" />
+  <style>
+    body { display: grid; place-items: center; padding: 1.5rem; }
+    main { width: min(100%, 31rem); padding-bottom: 10vh; }
+    .site-brand { color: var(--ink-meta); }
+    h1 { margin: 1.25rem 0 0.5rem; font: 600 clamp(1.4rem, 5vw, 2rem)/1.5 var(--font-heading); }
+    p { color: var(--ink-body); line-height: 1.82; }
+    nav { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-top: 2rem; color: var(--accent); }
+    nav a:hover { text-decoration: underline; text-underline-offset: 0.25em; }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="site-brand" href="index.html">Green</a>
+    <h1>404?・ࡇ・</h1>
+    <p>你没有点错链接，我还没写完 XD</p>
+    <nav aria-label="继续阅读">
+      <a id="back" href="index.html">← 返回首页</a>
+  <script>
+    if (document.referrer.startsWith(new URL("posts/", location.href).href)) {
+      const back = document.getElementById("back");
+      back.href = document.referrer;
+      back.textContent = "← 返回原文";
+      if (history.length > 1) back.onclick = event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        history.back();
+      };
+    }
+  </script>
+    </nav>
+  </main>
+</body>
+</html>

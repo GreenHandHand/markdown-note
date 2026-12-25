@@ -1,0 +1,353 @@
+<!DOCTYPE html> <html lang="zh-cn"><head>
+<title>Agent Skills 简介 · Green</title>
+<base href="../..">
+<meta name="pathname" content="00_inbox/agent/skill.html">
+<meta name="description" content="Agent Skills 的提出背景来自 Agent 应用场景的扩展。Agent 逐渐参与代码开发、文档处理、数据分析、企业流程和长期协作任务。这些任务通常需要明确的背景、步骤、格式、检查项和项目约束。Skills 用文件形式保存可复用的任务说明，使这些经验可以被共享、维护和迭代。 Skills 保存的是程序性知识。程序性知识关注任务的完成方式，包括操作步骤、执行顺序、质量标准和结果格式。例如，代码审查流程、论文阅读流程、表格处理规范…">
+<meta property="og:title" content="Agent Skills 简介">
+<meta property="og:description" content="Agent Skills 的提出背景来自 Agent 应用场景的扩展。Agent 逐渐参与代码开发、文档处理、数据分析、企业流程和长期协作任务。这些任务通常需要明确的背景、步骤、格式、检查项和项目约束。Skills 用文件形式保存可复用的任务说明，使这些经验可以被共享、维护和迭代。 Skills 保存的是程序性知识。程序性知识关注任务的完成方式，包括操作步骤、执行顺序、质量标准和结果格式。例如，代码审查流程、论文阅读流程、表格处理规范…">
+<meta property="og:type" content="website">
+<meta property="og:url" content="00_inbox/agent/skill.html">
+<meta property="og:image" content="undefined">
+<meta charset="UTF-8"><meta property="og:site_name" content="Green's Notes"><meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, minimum-scale=1.0, maximum-scale=5.0"><script async="" id="webpage-script" src="site-lib/scripts/webpage.js?v=1798180370" onload="this.onload=null;this.setAttribute(&quot;loaded&quot;, &quot;true&quot;)"></script><script async="" id="graph-wasm-script" src="site-lib/scripts/graph-wasm.js" onload="this.onload=null;this.setAttribute(&quot;loaded&quot;, &quot;true&quot;)"></script><script async="" id="graph-render-worker-script" src="site-lib/scripts/graph-render-worker.js" onload="this.onload=null;this.setAttribute(&quot;loaded&quot;, &quot;true&quot;)"></script><link rel="icon" href="site-lib/media/favicon.png"><link rel="preload" href="site-lib/styles/snippets.css" as="style" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="site-lib/styles/snippets.css"></noscript><link rel="stylesheet" href="site-lib/styles/obsidian.css"><link rel="preload" href="site-lib/styles/other-plugins.css" as="style" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="site-lib/styles/other-plugins.css"></noscript><link rel="stylesheet" href="site-lib/styles/theme.css"><link rel="preload" href="site-lib/styles/global-variable-styles.css" as="style" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="site-lib/styles/global-variable-styles.css"></noscript><link rel="preload" href="site-lib/styles/main-styles.css" as="style" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="site-lib/styles/main-styles.css"></noscript><style>body{--line-width:40em;--line-width-adaptive:40em;--file-line-width:40em;--sidebar-width:min(20em, 80vw);--collapse-arrow-size:11px;--tree-vertical-spacing:1.3em;--sidebar-margin:12px}:root{background-color:#202124}.sidebar{height:100%;font-size:14px;z-index:10;min-width:calc(var(--sidebar-width) + var(--divider-width-hover));max-width:calc(var(--sidebar-width) + var(--divider-width-hover));position:relative;overflow:hidden;overflow:clip;transition:min-width ease-in-out,max-width ease-in-out;transition-duration:.2s;contain:size}#left-sidebar{left:0}#right-sidebar{right:0}.sidebar.is-collapsed{min-width:0;max-width:0}.sidebar.floating{position:absolute}.sidebar .leaf-content{height:100%;min-width:calc(var(--sidebar-width) - var(--divider-width-hover));top:0;padding:var(--sidebar-margin);padding-top:4em;line-height:var(--line-height-tight);background-color:var(--background-secondary);transition:background-color,border-right,border-left,box-shadow;transition-duration:var(--color-fade-speed);transition-timing-function:ease-in-out;position:absolute;display:flex;flex-direction:column}.sidebar:not(.is-collapsed) .leaf-content{min-width:calc(max(100%,var(--sidebar-width)) - 3px);max-width:calc(max(100%,var(--sidebar-width)) - 3px)}#left-sidebar-content{left:0;border-top-right-radius:var(--radius-l);border-bottom-right-radius:var(--radius-l)}#right-sidebar-content{right:0;border-top-left-radius:var(--radius-l);border-bottom-left-radius:var(--radius-l)}.sidebar #left-sidebar-content,.sidebar #right-sidebar-content{contain:none!important;container-type:normal!important;animation:none!important}.sidebar:has(.leaf-content:empty):has(.topbar-content:empty){display:none}.sidebar-topbar{height:calc(2.3em + 2 * var(--sidebar-margin));width:var(--sidebar-width);padding:var(--sidebar-margin);z-index:1;position:fixed;display:flex;align-items:center;transition:width ease-in-out;transition-duration:inherit}.sidebar.is-collapsed .sidebar-topbar{width:calc(2.3em + var(--sidebar-margin) * 2)}.sidebar .sidebar-topbar.is-collapsed{width:0}#left-sidebar .sidebar-topbar{left:0;flex-direction:row;border-top-right-radius:var(--radius-l)}#right-sidebar .sidebar-topbar{right:0;flex-direction:row-reverse;border-top-left-radius:var(--radius-l)}#left-sidebar .topbar-content{margin-right:calc(2.3em + var(--sidebar-margin));flex-direction:row}#right-sidebar .topbar-content{margin-left:calc(2.3em + var(--sidebar-margin));flex-direction:row-reverse}.topbar-content{overflow:hidden visible;overflow:clip visible;width:100%;height:100%;display:flex;align-items:center;transition:inherit}.sidebar.is-collapsed .topbar-content{width:0;transition:inherit}.clickable-icon.sidebar-collapse-icon{background-color:transparent;color:var(--icon-color-focused);padding:2px!important;margin:0!important;height:100%!important;width:2.3em!important;margin-inline:0.14em!important;position:absolute}#left-sidebar .clickable-icon.sidebar-collapse-icon{transform:rotateY(180deg);right:var(--sidebar-margin)}#right-sidebar .clickable-icon.sidebar-collapse-icon{transform:rotateY(180deg);left:var(--sidebar-margin)}.clickable-icon.sidebar-collapse-icon svg.svg-icon{width:100%;height:100%}.feature-title{margin-left:1px;text-transform:uppercase;letter-spacing:.06em;margin-top:.75em;margin-bottom:.75em}.feature-header{display:flex;align-items:center;padding-top:0;font-size:1em;padding-left:0}body.floating-sidebars .sidebar{position:absolute}body{transition:background-color var(--color-fade-speed) ease-in-out}#navbar:not(:empty){display:flex;align-items:center;justify-content:space-between;padding:.5em 1em;width:100%}#main{display:flex;flex-direction:column;height:100%;width:100%;align-items:stretch;justify-content:center}#main-horizontal{display:flex;flex-direction:row;flex-grow:1;width:100%;align-items:stretch;justify-content:center}#center-content{flex-basis:100%;max-width:100%;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;transition:opacity .2s ease-in-out;contain:inline-size}.hide{opacity:0!important;transition:opacity .2s ease-in-out;pointer-events:none}#center-content>.obsidian-document{padding-left:2em;padding-right:1em;margin-bottom:0;width:100%;width:-webkit-fill-available;width:-moz-available;width:fill-available;transition:background-color var(--color-fade-speed) ease-in-out;border-top-right-radius:var(--window-radius,var(--radius-m));border-top-left-radius:var(--window-radius,var(--radius-m));overflow-x:hidden!important;overflow-y:auto!important;display:flex!important;flex-direction:column!important;align-items:center!important;contain:inline-size}body #center-content>.obsidian-document>.markdown-preview-sizer{padding-bottom:80vh;width:100%;max-width:var(--line-width);flex-basis:var(--line-width);transition:background-color var(--color-fade-speed) ease-in-out;contain:inline-size}#center-content>.obsidian-document>div{width:100%!important;transition:background-color var(--color-fade-speed) ease-in-out;contain:inline-size}#center-content>.obsidian-document:not([data-type=markdown]).embed{display:flex;padding:1em;height:100%;width:100%;align-items:center;justify-content:center}#center-content>.obsidian-document:not([data-type=markdown]).embed>*{max-width:100%;max-height:100%;object-fit:contain}:not(h1,h2,h3,h4,h5,h6,li):has(> :is(.math,table)){overflow-x:auto!important}#center-content>.obsidian-document:not([data-type=markdown]){overflow-x:auto;contain:content;padding:0;margin:0;height:100%}.obsidian-document[data-type=attachment]{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;width:100%}.obsidian-document[data-type=attachment]>*{outline:0;border:none;box-shadow:none}.obsidian-document[data-type=attachment] :is(img){max-width:90%;max-height:90%;object-fit:contain}.obsidian-document[data-type=attachment]>:is(audio){width:100%;max-width:min(90%,var(--line-width))}.obsidian-document[data-type=attachment]>:is(embed,iframe,video){width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}.canvas-wrapper>:is(.header,.footer){z-index:100;position:absolute;display:flex;justify-content:center;flex-direction:column;width:100%;align-items:center}.scroll-highlight{position:absolute;width:100%;height:100%;pointer-events:none;z-index:1000;background-color:hsla(var(--color-accent-hsl),.25);opacity:0;padding:1em;inset:50%;translate:-50% -50%;border-radius:var(--radius-s)}</style><script defer="">async function loadIncludes(){let e=document.querySelectorAll("link[itemprop='include']");for(const t of e){let e=t.getAttribute("href");try{let o="";if(e.startsWith("https:")||e.startsWith("http:")||"file:"!=window.location.protocol){const n=await fetch(e);if(!n.ok){console.log("Could not include file: "+e),t?.remove();continue}o=await n.text()}else{const t=document.getElementById(btoa(encodeURI(e)));if(t){const e=JSON.parse(decodeURI(atob(t.getAttribute("value")??"")));o=e?.data??""}}let n=document.createRange().createContextualFragment(o);t.before(n),t.remove(),console.log("Included text: "+o),console.log("Included file: "+e)}catch(o){t?.remove(),console.log("Could not include file: "+e,o);continue}}}document.addEventListener("DOMContentLoaded",(()=>{loadIncludes()}));let isFileProtocol="file:"==location.protocol;function waitLoadScripts(e,t){let o=e.map((e=>document.getElementById(e+"-script")));!function e(n){let l=o[n],c=n+1;l?(l&&"true"!=l.getAttribute("loaded")||n<o.length&&e(c),n<o.length&&l.addEventListener("load",(()=>e(c)))):n<o.length?e(c):t()}(0)}</script><!-- BLOG-HEAD-START -->
+<link rel="stylesheet" href="site-lib/styles/mathjax-complete.css?v=1798180370">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="site-lib/styles/blog-modern-override.css?v=1798180370">
+<script src="../assets/posts.js?v=1798180370"></script>
+<script type="module" src="../assets/search.js?v=1798180370"></script>
+<script defer src="site-lib/scripts/blog-enhance.js?v=1798180370"></script>
+<!-- BLOG-HEAD-END -->
+</head><body class="publish css-settings-manager show-ribbon em-center-callout-tables ctp-mocha ctp-full-palette ctp-icon-hide ctp-bold-folder-title"><script defer="">let theme=localStorage.getItem("theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");"dark"==theme?(document.body.classList.add("theme-dark"),document.body.classList.remove("theme-light")):(document.body.classList.add("theme-light"),document.body.classList.remove("theme-dark")),window.innerWidth<480?document.body.classList.add("is-phone"):window.innerWidth<768?document.body.classList.add("is-tablet"):window.innerWidth<1024?document.body.classList.add("is-small-screen"):document.body.classList.add("is-large-screen")</script><div id="main"><div id="navbar"><!-- BLOG-NAV-START -->
+<div class="blog-top-header">
+  <div class="blog-breadcrumbs">
+    <a class="bc-brand" href="../index.html">Green<span class="bc-dot">.</span></a>
+    <span class="bc-sep">/</span>
+    <a href="../index.html?cat=Agent#archive">Agent</a>
+    <span class="bc-sep">/</span>
+    <span class="bc-current">Agent Skills 简介</span>
+  </div>
+  <div class="blog-header-actions">
+    <button class="blog-hdr-btn" id="blogNoteSearchBtn" title="搜索全站文章 (⌘K)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <span>搜索</span>
+      <kbd style="font-family:monospace;font-size:11px;opacity:0.75">⌘K</kbd>
+    </button>
+    <a class="blog-hdr-icon" href="../rss.xml" target="_blank" title="RSS 订阅">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+    </a>
+    <button class="blog-hdr-icon" id="blogNoteThemeBtn" title="切换亮/暗色主题">
+      <svg id="noteIconSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+      <svg id="noteIconMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+    </button>
+  </div>
+</div>
+<!-- BLOG-NAV-END --></div><div id="main-horizontal"><div id="left-content" class="leaf" style="--sidebar-width: var(--sidebar-width-left);"><div id="left-sidebar" class="sidebar"><div class="sidebar-handle"></div><div class="sidebar-topbar"><div class="topbar-content"></div><div class="clickable-icon sidebar-collapse-icon"><svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="svg-icon"><path d="M21 3H3C1.89543 3 1 3.89543 1 5V19C1 20.1046 1.89543 21 3 21H21C22.1046 21 23 20.1046 23 19V5C23 3.89543 22.1046 3 21 3Z"></path><path d="M10 4V20"></path><path d="M4 7H7"></path><path d="M4 10H7"></path><path d="M4 13H7"></path></svg></div></div><div class="sidebar-content-wrapper"><div id="left-sidebar-content" class="leaf-content"></div></div><script defer="">let ls = document.querySelector("#left-sidebar"); ls.classList.toggle("is-collapsed", window.innerWidth < 768); ls.style.setProperty("--sidebar-width", localStorage.getItem("sidebar-left-width"));</script></div></div><div id="center-content" class="leaf"><div class="obsidian-document markdown-preview-view markdown-rendered node-insert-event is-readable-line-width allow-fold-headings allow-fold-lists show-indentation-guide show-properties" data-type="markdown"><pre class="frontmatter language-yaml" style="display: none;"><code class="language-yaml is-loaded"><span class="token key atrule">tags</span><span class="token punctuation">:</span>
+  <span class="token punctuation">-</span> Agent
+<span class="token key atrule">publish</span><span class="token punctuation">:</span> <span class="token boolean important">true</span>
+<span class="token key atrule">date</span><span class="token punctuation">:</span> <span class="token datetime number">2026-05-12</span>
+<span class="token key atrule">slug</span><span class="token punctuation">:</span> skill</code><button class="copy-code-button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-copy"><rect x="8" y="8" width="14" height="14" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg></button></pre><div class="markdown-preview-sizer markdown-preview-section has-blog-masthead"><!-- BLOG-MASTHEAD-START -->
+<header class="blog-article-masthead">
+  <div class="blog-article-meta">
+    <span>2026-05-12</span>
+    <span>·</span>
+    <a class="meta-cat" href="../index.html?cat=Agent#archive">Agent</a>
+    <span>·</span>
+    <span>4,491 字</span>
+    <span>·</span>
+    <span>约 13 分钟阅读</span>
+  </div>
+  <h1 class="blog-article-title">Agent Skills 简介</h1>
+  <div class="blog-article-tags"><span>#Agent</span></div>
+</header>
+<!-- BLOG-MASTHEAD-END --><div class="header"><h1 class="page-title heading" id="SKILL_0">SKILL</h1><div class="data-bar"></div></div><div class="markdown-preview-pusher" style="width: 1px; height: 0.1px; margin-bottom: 0px;"></div><div class="el-h1"><h1 data-heading="Agent Skills 简介" dir="auto" class="heading" id="Agent_Skills_简介_0"><span class="heading-collapse-indicator collapse-indicator collapse-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>Agent Skills 简介</h1></div><div class="el-div"><div class="callout" data-callout="definition" data-callout-fold="" data-callout-metadata=""><div class="callout-title" dir="auto"><div class="callout-icon"></div><div class="callout-title-inner">Agent Skills</div></div><div class="callout-content">
+<p dir="auto">Agent Skills 是一种用于扩展 Agent 能力的轻量级开放格式。它将任务说明、执行步骤、输出格式、示例、脚本和参考资料组织为可加载的文件目录。</p>
+</div></div></div><div class="el-p"><p dir="auto">Agent Skills 的提出背景来自 Agent 应用场景的扩展。Agent 逐渐参与代码开发、文档处理、数据分析、企业流程和长期协作任务。这些任务通常需要明确的背景、步骤、格式、检查项和项目约束。Skills 用文件形式保存可复用的任务说明，使这些经验可以被共享、维护和迭代。</p></div><div class="el-div"><div class="callout" data-callout="info" data-callout-fold="" data-callout-metadata=""><div class="callout-title" dir="auto"><div class="callout-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-info"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></div><div class="callout-title-inner">提出背景</div></div><div class="callout-content">
+<p dir="auto">Anthropic 于 2025 年 10 月发布 Agent Skills 相关工程文章，提出用文件和文件夹为 Agent 组织专用能力。随后，Agent Skills 被整理为开放标准。OpenAI 在 ChatGPT、Codex 和 API 文档中也采用 Skills 机制，将其用于可复用、可共享、可版本化的 workflow 文件包。</p>
+</div></div></div><div class="el-p"><p dir="auto">Skills 保存的是<strong>程序性知识</strong>。程序性知识关注任务的完成方式，包括操作步骤、执行顺序、质量标准和结果格式。例如，代码审查流程、论文阅读流程、表格处理规范、报告生成格式和知识图谱维护规则，都可以整理为 Skill。</p></div><div class="el-div"><div class="callout" data-callout="definition" data-callout-fold="" data-callout-metadata=""><div class="callout-title" dir="auto"><div class="callout-icon"></div><div class="callout-title-inner">程序性知识</div></div><div class="callout-content">
+<p dir="auto">程序性知识是关于任务完成方法的知识，通常表现为步骤、规则、检查项和操作顺序。</p>
+</div></div></div><div class="el-p"><p dir="auto">从系统结构看，Skill 位于用户意图和工具调用之间。用户提出任务后，Agent 可以根据 Skill 中的说明决定如何分解任务、读取材料、调用工具、检查结果并组织输出。</p></div><div class="el-div"><div class="callout" data-callout="tip" data-callout-fold="" data-callout-metadata=""><div class="callout-title" dir="auto"><div class="callout-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-flame"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"></path></svg></div><div class="callout-title-inner">相关概念</div></div><div class="callout-content">
+<ul class="has-list-bullet">
+<li data-line="1" dir="auto"><span class="list-bullet"></span>Tool 提供可调用能力，例如搜索网页、运行代码、读写文件。</li>
+<li data-line="2" dir="auto"><span class="list-bullet"></span>Memory 保存历史信息和用户偏好。</li>
+<li data-line="3" dir="auto"><span class="list-bullet"></span>Prompt 提供当前对话中的指令。</li>
+<li data-line="4" dir="auto"><span class="list-bullet"></span>Skill 保存某类任务的执行方法。</li>
+<li data-line="5" dir="auto"><span class="list-bullet"></span>Workflow 描述更完整的任务流程，Skill 可以作为 workflow 的组成单元。</li>
+</ul>
+</div></div></div><div class="el-p"><p dir="auto">Skills 的意义主要体现在三个方面：</p></div><div class="el-ol"><ol>
+<li data-line="0" dir="auto">减少重复提示词，将常用任务说明从单次对话中抽取出来。</li>
+<li data-line="1" dir="auto">提高执行一致性，使 Agent 在相同任务中遵循稳定步骤和格式。</li>
+<li data-line="2" dir="auto">支持共享和版本管理，使个人、团队或组织的经验能够以文件形式沉淀和更新。</li>
+</ol></div><div class="el-div"><div class="callout" data-callout="example" data-callout-fold="" data-callout-metadata=""><div class="callout-title" dir="auto"><div class="callout-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-list"><path d="M3 5h.01"></path><path d="M3 12h.01"></path><path d="M3 19h.01"></path><path d="M8 5h13"></path><path d="M8 12h13"></path><path d="M8 19h13"></path></svg></div><div class="callout-title-inner">典型应用</div></div><div class="callout-content">
+<ul class="has-list-bullet">
+<li data-line="1" dir="auto"><span class="list-bullet"></span>代码审查 Skill 可以规定类型标注、异常处理、边界条件、测试覆盖率和提交格式的检查流程。</li>
+<li data-line="2" dir="auto"><span class="list-bullet"></span>论文阅读 Skill 可以规定研究问题、方法假设、实验设计、评价指标和局限性的提取顺序。</li>
+<li data-line="3" dir="auto"><span class="list-bullet"></span>知识图谱整理 Skill 可以规定概念节点拆分、关系建立、重复内容发现和缺失信息补全的处理流程。</li>
+</ul>
+</div></div></div><div class="el-p"><p dir="auto">简单来说，Skill 用于告诉 Agent 在某类任务中应当怎样执行。它把任务流程、领域经验和输出要求整理成可加载的文件，使 Agent 可以在需要时按照这些规则工作。</p></div><div class="el-div"><div class="callout" data-callout="warning" data-callout-fold="" data-callout-metadata=""><div class="callout-title" dir="auto"><div class="callout-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-alert-triangle"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg></div><div class="callout-title-inner">使用边界</div></div><div class="callout-content">
+<p dir="auto">Skill 不应写成冗长的背景资料库。核心文件应保持简洁，长篇参考材料应放入辅助文件。<br>
+Skill 不应替代工具定义。工具负责执行外部操作，Skill 负责规定任务流程。<br>
+Skill 不应包含不必要的全局规则。过宽的触发条件会导致 Agent 在无关任务中加载错误流程。</p>
+</div></div></div><div class="el-h2"><h2 data-heading="编写 Skill" dir="auto" class="heading" id="编写_Skill_0"><span class="heading-collapse-indicator collapse-indicator collapse-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>编写 Skill</h2></div><div class="el-p"><p dir="auto">得益于 LLM 的文本理解能力，设计 Skill 不需要复杂的编程门槛。设计者需要理解 Skill 的目录结构、元数据字段和正文组织方式，并将任务经验整理为 Agent 可以读取和执行的说明。</p></div><div class="el-p"><p dir="auto">一个 Skill 目录一般由以下内容构成：</p></div><div class="el-pre"><pre class="language-text"><code class="language-text is-loaded" data-line="0">my-skill/
+├── SKILL.md          # Required: metadata + instructions
+├── scripts/          # Optional: executable code
+├── references/       # Optional: documentation
+├── assets/           # Optional: templates, resources
+└── ...               # Any additional files or directories
+</code><button class="copy-code-button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-copy"><rect x="8" y="8" width="14" height="14" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg></button></pre></div><div class="el-p"><p dir="auto"><code>SKILL.md</code> 是 Skill 的核心文件。该文件必须包含 YAML frontmatter 和 Markdown 正文。Frontmatter 用于描述 Skill 的元数据，正文用于描述 Skill 的具体使用方法。根据 Agent Skills 规范，frontmatter 必须包含 <code>name</code> 和 <code>description</code> 两个字段。</p></div><div class="el-pre"><pre class="language-markdown"><code class="language-markdown is-loaded" data-line="0"><span class="token front-matter-block"><span class="token punctuation">---</span>
+<span class="token front-matter yaml language-yaml">name: skill-name
+description: A description of what this skill does and when to use it.</span>
+<span class="token punctuation">---</span></span>
+
+<span class="token title important"><span class="token punctuation">#</span> Instructions</span>
+
+Describe how the agent should complete the task.
+</code><button class="copy-code-button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-copy"><rect x="8" y="8" width="14" height="14" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg></button></pre></div><div class="el-ul"><ul class="has-list-bullet">
+<li data-line="0" dir="auto"><span class="list-bullet"></span><code>name</code> 是 Skill 的名称。该字段用于标识 Skill，必须与父目录名称一致。<em>规范要求 <code>name</code> 长度为 1 到 64 个字符，只能包含小写字母、数字和连字符，不能以连字符开头或结尾，也不能包含连续连字符。</em></li>
+<li data-line="1" dir="auto"><span class="list-bullet"></span><code>description</code> 是 Skill 的功能和适用场景描述。<em>该字段用于帮助 Agent 判断当前任务是否需要使用该 Skill。规范要求 <code>description</code> 非空，长度不超过 1024 个字符，并建议同时说明 Skill 能做什么，以及何时使用。</em></li>
+</ul></div><div class="el-div"><div class="callout" data-callout="note" data-callout-fold="" data-callout-metadata=""><div class="callout-title" dir="auto"><div class="callout-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-pencil"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg></div><div class="callout-title-inner">description 的写法</div></div><div class="callout-content">
+<p dir="auto"><code>description</code> 应包含具体任务关键词。较好的描述会同时覆盖任务对象、操作类型和触发场景。例如，PDF 处理 Skill 的描述可以包含 PDF、表格抽取、表单填写、文件合并等关键词。</p>
+</div></div></div><div class="el-p"><p dir="auto">Markdown 正文用于保存 Skill 的主要说明。规范不限制正文格式，但建议包含逐步说明、输入输出示例和常见边界情况。Agent 激活某个 Skill 后，会加载完整的 <code>SKILL.md</code>，因此正文应保持聚焦。较长的参考材料应拆分到辅助文件中。</p></div><div class="el-div"><div class="callout" data-callout="tip" data-callout-fold="" data-callout-metadata=""><div class="callout-title" dir="auto"><div class="callout-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-flame"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"></path></svg></div><div class="callout-title-inner">正文推荐内容</div></div><div class="callout-content">
+<ul class="has-list-bullet">
+<li data-line="1" dir="auto"><span class="list-bullet"></span>任务适用范围</li>
+<li data-line="2" dir="auto"><span class="list-bullet"></span>执行步骤</li>
+<li data-line="3" dir="auto"><span class="list-bullet"></span>输入与输出要求</li>
+<li data-line="4" dir="auto"><span class="list-bullet"></span>输出格式</li>
+<li data-line="5" dir="auto"><span class="list-bullet"></span>示例</li>
+<li data-line="6" dir="auto"><span class="list-bullet"></span>常见边界情况</li>
+<li data-line="7" dir="auto"><span class="list-bullet"></span>需要读取的辅助文件路径</li>
+</ul>
+</div></div></div><div class="el-p"><p dir="auto">辅助目录用于承载正文之外的资源。最佳实践如下：</p></div><div class="el-ul"><ul class="has-list-bullet">
+<li data-line="0" dir="auto"><span class="list-bullet"></span><code>scripts/</code> 存放可执行代码，适合放置数据处理、格式转换、批量检查等脚本。</li>
+<li data-line="1" dir="auto"><span class="list-bullet"></span><code>references/</code> 存放额外文档，适合放置长篇规范、术语表、API 说明和领域资料。</li>
+<li data-line="2" dir="auto"><span class="list-bullet"></span><code>assets/</code> 存放静态资源，适合放置模板、图片、样例数据和配置文件。</li>
+</ul></div><div class="el-p"><p dir="auto">Agent Skills 采用<strong>渐进式披露</strong>机制。Agent 启动时通常只加载所有 Skills 的 <code>name</code> 和 <code>description</code>。当某个 Skill 被激活后，再加载完整 <code>SKILL.md</code>。如果任务需要更详细的资料，Agent 再读取 <code>scripts/</code>、<code>references/</code> 或 <code>assets/</code> 中的相关文件。规范建议 <code>SKILL.md</code> 正文控制在 5000 tokens 以内，主文件控制在 500 行以内。</p></div><div class="el-div"><div class="callout" data-callout="note" data-callout-fold="" data-callout-metadata=""><div class="callout-title" dir="auto"><div class="callout-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-pencil"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg></div><div class="callout-title-inner">渐进式披露</div></div><div class="callout-content">
+<p dir="auto">渐进式披露指 Agent 先读取 Skill 的名称和描述，再按任务需要读取详细说明和附加资源。<br>
+该机制用于降低上下文成本，并帮助 Agent 在大量 Skills 中选择当前任务需要的内容。</p>
+</div></div></div><div class="el-div"><div class="callout" data-callout="warning" data-callout-fold="" data-callout-metadata=""><div class="callout-title" dir="auto"><div class="callout-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-alert-triangle"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg></div><div class="callout-title-inner">文件引用</div></div><div class="callout-content">
+<p dir="auto">在 <code>SKILL.md</code> 中引用其他文件时，应使用相对路径。文件引用应从 Skill 根目录出发，例如 <code>references/REFERENCE.md</code> 或 <code>scripts/extract.py</code>。规范建议避免过深的嵌套引用链，减少 Agent 查找资料时的上下文和路径复杂度。</p>
+</div></div></div><div class="el-div"><div class="callout" data-callout="tip" data-callout-fold="" data-callout-metadata=""><div class="callout-title" dir="auto"><div class="callout-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-flame"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"></path></svg></div><div class="callout-title-inner">可选字段与实现扩展</div></div><div class="callout-content">
+<p dir="auto">除 <code>name</code> 和 <code>description</code> 外，Agent Skills 规范、Claude Code、Codex 和 OpenCode 还提供了一些可选字段和实现扩展。通用 Skill 应优先依赖 <code>name</code>、<code>description</code>、正文说明和辅助文件；平台相关字段需要按具体运行环境判断是否可用。</p>
+<table>
+<thead>
+<tr>
+<th>字段或能力</th>
+<th>来源</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>license</code></td>
+<td>Agent Skills 规范 / OpenCode</td>
+<td>说明 Skill 的许可证，或指向随包提供的许可证文件。</td>
+</tr>
+<tr>
+<td><code>compatibility</code></td>
+<td>Agent Skills 规范 / OpenCode</td>
+<td>说明运行环境要求，例如目标产品、系统依赖、网络访问需求。</td>
+</tr>
+<tr>
+<td><code>metadata</code></td>
+<td>Agent Skills 规范 / OpenCode</td>
+<td>保存规范之外的额外键值信息，例如作者、版本号、适用团队、工作流类型。OpenCode 要求其为 string-to-string map。</td>
+</tr>
+<tr>
+<td><code>allowed-tools</code></td>
+<td>Agent Skills 规范 / Claude Code</td>
+<td>声明 Skill 激活时可免确认使用的工具。Claude Code CLI 支持该字段，但它用于预批准工具，不会限制其他工具的可见性；若要禁止某些工具，需要使用权限配置。</td>
+</tr>
+<tr>
+<td><code>when_to_use</code></td>
+<td>Claude Code 扩展</td>
+<td>补充说明 Skill 的触发条件，例如典型请求、触发短语和适用场景。Claude 会把它追加到 <code>description</code> 中用于技能列表展示。</td>
+</tr>
+<tr>
+<td><code>argument-hint</code></td>
+<td>Claude Code 扩展</td>
+<td>在自动补全中提示该 Skill 期望的参数形式，例如 <code>[issue-number]</code> 或 <code>[filename] [format]</code>。</td>
+</tr>
+<tr>
+<td><code>arguments</code></td>
+<td>Claude Code 扩展</td>
+<td>定义命名位置参数。Skill 正文中可以使用 <code>$ARGUMENTS</code>、<code>$ARGUMENTS[N]</code> 或 <code>$N</code> 引用用户传入的参数。</td>
+</tr>
+<tr>
+<td><code>disable-model-invocation</code></td>
+<td>Claude Code 扩展</td>
+<td>禁止 Claude 自动触发该 Skill，使其只能通过 <code>/skill-name</code> 手动调用。适合需要明确用户确认的流程。</td>
+</tr>
+<tr>
+<td><code>user-invocable</code></td>
+<td>Claude Code 扩展</td>
+<td>控制 Skill 是否出现在 <code>/</code> 菜单中。设置为 <code>false</code> 时，该 Skill 更适合作为后台知识或被其他机制调用。</td>
+</tr>
+<tr>
+<td><code>context: fork</code></td>
+<td>Claude Code 扩展</td>
+<td>让 Skill 在隔离的子上下文中运行。Skill 正文会作为子 Agent 的任务输入，不继承主对话历史。</td>
+</tr>
+<tr>
+<td><code>agent</code></td>
+<td>Claude Code 扩展</td>
+<td>与 <code>context: fork</code> 配合使用，用于指定执行该 Skill 的子 Agent 类型，例如 <code>Explore</code> 或 <code>Plan</code>。</td>
+</tr>
+<tr>
+<td>动态上下文注入</td>
+<td>Claude Code 扩展</td>
+<td>在 Skill 正文中使用命令占位语法，将命令输出提前插入到提示内容中。常用于读取 git diff、PR 信息、环境状态等实时上下文。</td>
+</tr>
+<tr>
+<td><code>agents/</code></td>
+<td>Codex 扩展</td>
+<td>Codex Skill 目录中可以包含 <code>agents/</code> 子目录。例如 <code>agents/openai.yaml</code> 可用于描述外观和依赖等 Codex 相关配置。</td>
+</tr>
+<tr>
+<td>显式调用</td>
+<td>Claude Code / Codex / OpenCode</td>
+<td>用户可以直接指定使用某个 Skill。Claude Code 使用 <code>/skill-name</code>，Codex CLI/IDE 支持 <code>/skills</code> 或通过 <code>$</code> 提及 Skill，OpenCode 通过原生 <code>skill</code> 工具加载。</td>
+</tr>
+<tr>
+<td>隐式调用</td>
+<td>Claude Code / Codex / OpenCode</td>
+<td>Agent 根据 <code>description</code> 判断当前任务是否匹配某个 Skill。描述越清晰，误触发和漏触发概率越低。</td>
+</tr>
+<tr>
+<td>安装范围</td>
+<td>Claude Code / Codex / OpenCode</td>
+<td>Skill 可以放在用户级、项目级、插件级或组织级目录中。不同平台的扫描路径和优先级不同。</td>
+</tr>
+<tr>
+<td>权限配置</td>
+<td>Claude Code / OpenCode</td>
+<td>Claude Code 支持 <code>allowed-tools</code> 进行 Skill 级工具预批准。OpenCode 的 <code>SKILL.md</code> 只识别少数字段，权限主要通过 <code>opencode.json</code> 配置，权限项包括 <code>read</code>、<code>edit</code>、<code>bash</code>、<code>task</code>、<code>skill</code>、<code>webfetch</code>、<code>websearch</code> 等。</td>
+</tr>
+<tr>
+<td>技能选择预算</td>
+<td>Codex</td>
+<td>Codex 初始上下文只放入 Skill 的名称、描述和路径，并对技能列表占用的上下文设置预算。Skill 被选中后才读取完整 <code>SKILL.md</code>。</td>
+</tr>
+<tr>
+<td>版本管理</td>
+<td>OpenAI API</td>
+<td>OpenAI API 将 Skill 作为带版本的文件包管理，支持创建新版本、设置默认版本、引用 curated skills 和 inline skills。</td>
+</tr>
+</tbody>
+</table>
+<p dir="auto">这些扩展能力分属不同实现，不应全部视为 Agent Skills 开放规范的必需部分。编写跨平台 Skill 时，应把核心流程写在 <code>SKILL.md</code> 正文中，把平台相关能力作为可选增强。</p>
+</div></div></div><div class="el-p"><p dir="auto">创建 Skill 时，通常先确定任务范围，再编写 <code>description</code>，随后设计正文流程，并按需要补充脚本、参考资料和模板。完成后，应使用典型任务测试 Skill 是否会被正确触发，以及 Agent 是否能按照正文流程完成任务。</p></div><div class="el-h2"><h2 data-heading="读取流程" dir="auto" class="heading" id="读取流程_0"><span class="heading-collapse-indicator collapse-indicator collapse-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>读取流程</h2></div><div class="el-p"><p dir="auto">本节描述 Skill 从可用文件到实际参与任务的读取过程。</p></div><div class="el-p"><p dir="auto">Skill 的读取流程采用<strong>渐进式披露</strong>机制。</p></div><div class="el-ul"><ul class="has-list-bullet">
+<li data-line="0" dir="auto"><span class="list-bullet"></span>Harness 不会在初始阶段把所有 Skill 内容都放入上下文，而是先注入轻量摘要。Agent 看到摘要后，根据用户任务判断是否需要某个 Skill。</li>
+<li data-line="1" dir="auto"><span class="list-bullet"></span>只有当 Skill 与当前任务相关时，Agent 才会读取完整 <code>SKILL.md</code>，并在执行过程中按需读取辅助文件。</li>
+</ul></div><div class="el-p"><p dir="auto">完整流程可以概括为：</p></div><div class="el-ol"><ol>
+<li data-line="0" dir="auto">Harness 扫描可用 Skill 目录，并解析其中的 <code>SKILL.md</code>。</li>
+<li data-line="1" dir="auto">Harness 将 Skill 的 <code>name</code>、<code>description</code> 等摘要信息注入 Agent 上下文。</li>
+<li data-line="2" dir="auto">Agent 根据用户任务和 Skill 摘要判断是否需要使用某个 Skill。</li>
+<li data-line="3" dir="auto">Agent 选择 Skill 后，Harness 提供完整 <code>SKILL.md</code> 内容。</li>
+<li data-line="4" dir="auto">Agent 按照 <code>SKILL.md</code> 执行任务，并在需要时请求读取辅助资源。</li>
+<li data-line="5" dir="auto">Harness 根据权限和路径规则提供脚本、参考资料、模板等文件。</li>
+<li data-line="6" dir="auto">Agent 结合 Skill 说明、辅助资源和可用工具生成结果。</li>
+</ol></div><div class="el-pre"><div class="mermaid node-insert-event" style="position: relative;"><svg xmlns="http://www.w3.org/2000/svg" class="pele pele-flowchart" viewBox="0 0 1592 82" width="1592" height="82" style="max-width: 658.854px; height: auto; --_bg: var(--pele-bg,#fff); --_fg: var(--pele-fg,#1f1f1f); --_m: var(--pele-muted,#6e6e6e); --_l: var(--pele-line,#1f1f1f); --_s: var(--pele-surface,#f3f3f3); --_a: var(--pele-surface-alt,#e6e6e6); --_b: var(--pele-border,#8a8a8a); --_c: var(--pele-accent,#5b7bd5); color: var(--_fg); --_r: var(--pele-radius,4px); --_fm: var(--pele-font-mono,&quot;Maple Mono NF CN&quot;, &quot;??&quot;, ui-monospace, SFMono-Regular, &quot;Cascadia Mono&quot;, &quot;Roboto Mono&quot;, &quot;DejaVu Sans Mono&quot;, &quot;Liberation Mono&quot;, Menlo, Monaco, &quot;Consolas&quot;, &quot;Source Code Pro&quot;, monospace); font-style: normal; font-variant: normal; font-size-adjust: none; font-language-override: normal; font-kerning: auto; font-optical-sizing: auto; font-feature-settings: normal; font-variation-settings: normal; font-weight: normal; font-stretch: normal; font-size: 16px; line-height: normal; letter-spacing: normal; word-spacing: normal; text-transform: none; direction: ltr; font-family: var(--pele-font,Georgia, &quot;LXGW WenKai&quot;, &quot;Maple Mono NF CN&quot;, &quot;Songti SC&quot;, &quot;Vollkorn&quot;,
+    -apple-system,
+    blinkmacsystemfont,
+    &quot;Segoe UI&quot;,
+    &quot;Microsoft YaHei Light&quot;,
+    roboto,
+    inter,
+    sans-serif, ui-sans-serif, -apple-system, BlinkMacSystemFont, system-ui, &quot;Segoe UI&quot;, &quot;Google Sans Flex&quot;, Roboto, &quot;Inter Variable&quot;, &quot;Inter&quot;, &quot;Apple Color Emoji&quot;, &quot;Segoe UI Emoji&quot;, &quot;Segoe UI Symbol&quot;, sans-serif); touch-action: pan-y; margin-right: 41.1457px;" fill="var(--_fg)" role="graphics-document document" aria-roledescription="flowchart" tabindex="0"><g class="pele-edges" fill="none" stroke="var(--_l)" stroke-linecap="round"><g class="pele-edge" data-id="L_A_B_0"><path d="M209.64,41L238.64,41"></path><path class="pele-marker" d="M245.64,41L237.64,44.36L237.64,37.64Z" fill="var(--_l)" stroke="none"></path></g><g class="pele-edge" data-id="L_B_C_0"><path d="M458.59,41L487.59,41"></path><path class="pele-marker" d="M494.59,41L486.59,44.36L486.59,37.64Z" fill="var(--_l)" stroke="none"></path></g><g class="pele-edge" data-id="L_C_D_0"><path d="M709.28,41L738.28,41"></path><path class="pele-marker" d="M745.28,41L737.28,44.36L737.28,37.64Z" fill="var(--_l)" stroke="none"></path></g><g class="pele-edge" data-id="L_D_E_0"><path d="M954.73,41L983.73,41"></path><path class="pele-marker" d="M990.73,41L982.73,44.36L982.73,37.64Z" fill="var(--_l)" stroke="none"></path></g><g class="pele-edge" data-id="L_E_F_0"><path d="M1167.82,41L1196.82,41"></path><path class="pele-marker" d="M1203.82,41L1195.82,44.36L1195.82,37.64Z" fill="var(--_l)" stroke="none"></path></g><g class="pele-edge" data-id="L_F_G_0"><path d="M1367.82,41L1396.82,41"></path><path class="pele-marker" d="M1403.82,41L1395.82,44.36L1395.82,37.64Z" fill="var(--_l)" stroke="none"></path></g></g><g class="pele-nodes"><g class="pele-node pele-shape-rect" data-id="A" transform="translate(108.82,41)"><rect x="-100.82" y="-24" width="201.64" height="48" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"></rect><text class="pele-label" x="0" y="5.6" text-anchor="middle">Harness 扫描 Skill 目录</text></g><g class="pele-node pele-shape-rect" data-id="B" transform="translate(352.11,41)"><rect x="-106.47" y="-24" width="212.95" height="48" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"></rect><text class="pele-label" x="0" y="5.6" text-anchor="middle">解析 SKILL.md 的元数据</text></g><g class="pele-node pele-shape-rect" data-id="C" transform="translate(601.93,41)"><rect x="-107.35" y="-24" width="214.7" height="48" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"></rect><text class="pele-label" x="0" y="5.6" text-anchor="middle">注入 name 与 description</text></g><g class="pele-node pele-shape-rect" data-id="D" transform="translate(850.01,41)"><rect x="-104.73" y="-33" width="209.45" height="66" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"></rect><text class="pele-label" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.9">Agent 判断任务是否匹配</tspan><tspan x="0" y="16.1">Skill</tspan></text></g><g class="pele-node pele-shape-rect" data-id="E" transform="translate(1079.28,41)"><rect x="-88.54" y="-24" width="177.09" height="48" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"></rect><text class="pele-label" x="0" y="5.6" text-anchor="middle">读取完整 SKILL.md</text></g><g class="pele-node pele-shape-rect" data-id="F" transform="translate(1285.82,41)"><rect x="-82" y="-24" width="164" height="48" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"></rect><text class="pele-label" x="0" y="5.6" text-anchor="middle">按需读取辅助资源</text></g><g class="pele-node pele-shape-rect" data-id="G" transform="translate(1493.82,41)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"></rect><text class="pele-label" x="0" y="5.6" text-anchor="middle">执行任务并生成结果</text></g></g></svg><div class="pele pele-zoom" style="--_bg:var(--pele-bg,#fff);--_fg:var(--pele-fg,#1f1f1f);--_b:var(--pele-border,#8a8a8a);position:absolute;top:var(--pele-zoom-top,8px);right:var(--pele-zoom-right,8px);bottom:var(--pele-zoom-bottom,auto);left:var(--pele-zoom-left,auto);display:flex;flex-direction:column;gap:2px;padding:2px;width:auto;max-width:none;border:1px solid var(--_b);border-radius:var(--pele-radius,4px);background:var(--_bg);color:var(--_fg);line-height:0"><button type="button" class="pele-zoom-in" style="appearance:none;display:grid;place-items:center;width:24px;height:24px;margin:0;padding:0;border:0;border-radius:calc(var(--pele-radius,4px) - 1px);background:transparent;color:inherit;font:inherit;cursor:var(--pele-zoom-cursor,pointer)" aria-label="放大" title="放大"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"></path></svg></button><button type="button" class="pele-zoom-out" style="appearance: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0px; padding: 0px; border: 0px; border-radius: calc(var(--pele-radius,4px) - 1px); background: transparent; color: inherit; font: inherit; cursor: default; opacity: 0.35;" aria-label="缩小" title="缩小" disabled=""><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button><button type="button" class="pele-zoom-reset" style="appearance: none; display: none; place-items: center; width: 24px; height: 24px; margin: 0px; padding: 0px; border: 0px; border-radius: calc(var(--pele-radius,4px) - 1px); background: transparent; color: inherit; font: inherit; cursor: var(--pele-zoom-cursor,pointer);" aria-label="重置缩放" title="重置缩放"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5"></path></svg></button></div></div></div><div class="el-p"><p dir="auto">在 Skill 开放标准中，初始上下文通常只需要包含 <code>name</code> 和 <code>description</code>。这两个字段用于让 Agent 识别当前有哪些 Skills，以及每个 Skill 大致适用于什么任务。Codex 的实现还会提供 <code>path</code>，使 Agent 可以在选中 Skill 后定位完整文件。</p></div><div class="el-div"><div class="callout" data-callout="tip" data-callout-fold="" data-callout-metadata=""><div class="callout-title" dir="auto"><div class="callout-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-flame"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"></path></svg></div><div class="callout-title-inner">Tip</div></div><div class="callout-content">
+<ul class="has-list-bullet">
+<li data-line="1" dir="auto"><span class="list-bullet"></span><code>name</code> 用于区分 Skill。</li>
+<li data-line="2" dir="auto"><span class="list-bullet"></span><code>description</code> 用于判断适用场景。</li>
+<li data-line="3" dir="auto"><span class="list-bullet"></span><code>path</code> 用于定位完整 Skill 文件。</li>
+</ul>
+<p dir="auto"><code>description</code> 越清晰，Agent 越容易正确选择 Skill。</p>
+</div></div></div><div class="el-p"><p dir="auto">Skill 被选中后，Agent 才会读取完整 <code>SKILL.md</code>。此时进入上下文的是具体执行说明，包括任务步骤、输出格式、注意事项和辅助文件路径。辅助文件不会默认全部读取，只有在任务需要时才会被加载。</p></div><div class="el-div"><div class="callout" data-callout="warning" data-callout-fold="" data-callout-metadata=""><div class="callout-title" dir="auto"><div class="callout-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-alert-triangle"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg></div><div class="callout-title-inner">常见问题</div></div><div class="callout-content">
+<ul class="has-list-bullet">
+<li data-line="1" dir="auto"><span class="list-bullet"></span><code>description</code> 写得过宽，容易导致 Skill 被误用。</li>
+<li data-line="2" dir="auto"><span class="list-bullet"></span><code>description</code> 写得过窄，容易导致 Skill 无法被选中。</li>
+<li data-line="3" dir="auto"><span class="list-bullet"></span><code>SKILL.md</code> 写得过长，会增加上下文负担。</li>
+<li data-line="4" dir="auto"><span class="list-bullet"></span>辅助文件路径不清晰，会增加 Agent 查找资料的难度。</li>
+</ul>
+</div></div></div><div class="el-div"><div class="callout" data-callout="note" data-callout-fold="" data-callout-metadata=""><div class="callout-title" dir="auto"><div class="callout-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-pencil"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg></div><div class="callout-title-inner">具体实现</div></div><div class="callout-content">
+<p dir="auto">Claude Code 和 Codex 都采用这种分层读取思路，但实现细节不同。</p>
+<ul class="has-list-bullet">
+<li data-line="2" dir="auto"><span class="list-bullet"></span>Claude Code 支持自动触发和显式调用。显式调用通常通过 <code>/skill-name</code> 完成。Claude Code 还支持工具预批准、参数传入、动态上下文注入和子 Agent 执行等扩展能力。</li>
+<li data-line="3" dir="auto"><span class="list-bullet"></span>Codex 会将 Skill 的 <code>name</code>、<code>description</code> 和 <code>path</code> 放入初始上下文。当 Skills 数量较多时，Codex 会控制初始 Skill 列表的上下文预算。Codex 支持显式调用和隐式匹配，并在 Skill 被选中后读取完整 <code>SKILL.md</code>。</li>
+</ul>
+</div></div></div><div class="el-div"><div class="callout" data-callout="note" data-callout-fold="" data-callout-metadata=""><div class="callout-title" dir="auto"><div class="callout-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-pencil"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg></div><div class="callout-title-inner">上下文注入方式</div></div><div class="callout-content">
+<p dir="auto">从开源实现看，Harness 通过修改 system prompt、上下文消息、工具列表、文件读取结果和工具返回结果，使模型在合适阶段看到 Skill 的摘要、正文和辅助资源。</p>
+<ul class="has-list-bullet">
+<li data-line="3" dir="auto"><span class="list-bullet"></span>
+<p><strong>在系统提示中注入 Skill 摘要</strong><br>
+Harness 可以在 system prompt 或类似的全局上下文中加入可用 Skill 列表。列表通常只包含 <code>name</code>、<code>description</code> 和路径信息。模型在生成下一步响应时，可以根据这些摘要判断当前任务是否需要某个 Skill。</p>
+</li>
+<li data-line="6" dir="auto"><span class="list-bullet"></span>
+<p><strong>在工具列表中提供 Skill 加载能力</strong><br>
+一些实现会把 Skill 加载做成工具，例如 <code>skill</code>、<code>use_skill</code> 或 <code>read_skill</code>。模型在看到 Skill 摘要后，可以生成工具调用，请求加载某个 Skill。工具执行结果会作为新的上下文消息返回给模型，其中包含完整 <code>SKILL.md</code>。</p>
+</li>
+<li data-line="9" dir="auto"><span class="list-bullet"></span>
+<p><strong>通过文件读取结果注入完整 Skill</strong><br>
+如果模型可使用文件读取工具，Harness 可以只在摘要中提供 Skill 路径。模型判断某个 Skill 相关后，请求读取该路径下的 <code>SKILL.md</code>。文件内容随后作为工具返回结果进入上下文。</p>
+</li>
+<li data-line="12" dir="auto"><span class="list-bullet"></span>
+<p><strong>通过显式调用直接插入 Skill 正文</strong><br>
+当用户通过命令或菜单指定 Skill 时，Harness 可以跳过模型的自动选择过程，直接把该 Skill 的完整说明插入后续模型调用的上下文中。此时 Skill 正文通常以系统消息、开发者消息或工具结果的形式出现，具体位置取决于实现。</p>
+</li>
+<li data-line="15" dir="auto"><span class="list-bullet"></span>
+<p><strong>通过包装块标记 Skill 内容边界</strong><br>
+完整 Skill 正文通常不会裸露地拼接进上下文，而是被包装成结构化文本块。包装块会标明 Skill 名称、文件位置和相对路径规则。这样可以让模型区分 Skill 说明、用户输入和普通文件内容。</p>
+</li>
+<li data-line="18" dir="auto"><span class="list-bullet"></span>
+<p><strong>通过参数替换生成本次调用文本</strong><br>
+支持参数的实现会在注入前处理占位符。Harness 先把用户传入的参数替换进 Skill 正文，再把替换后的文本放入上下文。模型看到的是已经绑定本次任务参数的 Skill 说明。</p>
+</li>
+<li data-line="21" dir="auto"><span class="list-bullet"></span>
+<p><strong>通过动态命令输出补充实时上下文</strong><br>
+部分实现允许 Skill 正文声明需要执行的命令。Harness 在模型调用前运行这些命令，并把输出结果插入 Skill 文本中。例如当前 git diff、文件列表、项目状态等信息可以作为上下文的一部分进入模型输入。</p>
+</li>
+<li data-line="24" dir="auto"><span class="list-bullet"></span>
+<p><strong>通过按需文件读取注入辅助资源</strong><br>
+<code>SKILL.md</code> 可以引用参考资料、模板或脚本路径。模型在后续步骤中请求读取这些文件，Harness 再把文件内容作为工具结果追加到上下文。这样可以避免辅助资源在初始阶段全部进入模型输入。</p>
+</li>
+<li data-line="27" dir="auto"><span class="list-bullet"></span>
+<p><strong>通过工具执行结果注入脚本输出</strong><br>
+如果 Skill 要求运行脚本，模型会生成相应工具调用。Harness 执行脚本后，将标准输出、错误信息或生成文件路径作为工具结果返回。模型后续依据这些结果继续完成任务。</p>
+</li>
+<li data-line="30" dir="auto"><span class="list-bullet"></span>
+<p><strong>通过权限配置影响可用工具集合</strong><br>
+一些实现会在 Skill 激活后调整工具权限或预批准规则。该过程不一定直接表现为模型可见文本，但会影响后续工具调用是否允许执行、是否需要确认、是否被拒绝。</p>
+</li>
+<li data-line="33" dir="auto"><span class="list-bullet"></span>
+<p><strong>通过子上下文隔离 Skill 执行</strong><br>
+支持子 Agent 或 fork context 的实现，会为某次 Skill 调用构造一段新的模型输入。该输入包含任务、Skill 正文和必要资源。子上下文完成后，主上下文只接收结果或摘要。</p>
+</li>
+</ul>
+<p dir="auto">因此，Skill 注入可以理解为对模型输入序列的分层构造：初始调用放入摘要，选中后放入完整说明，执行中再追加文件内容、脚本输出、工具结果和权限相关上下文。</p>
+</div></div></div><!-- BLOG-COMMENTS-START -->
+<section class="blog-comments-section" id="blog-comments"
+  data-configured="true"
+  data-repo="GreenHandHand/markdown-note"
+  data-repo-id="R_kgDOJ1-2ww"
+  data-category="Announcements"
+  data-category-id="DIC_kwDOJ1-2w84DORP5"
+  data-mapping="specific"
+  data-term="Agent Skills 简介"
+  data-strict="0"
+  data-reactions="1"
+  data-input-pos="top"
+  data-lang="zh-CN"
+  data-theme-light="catppuccin_latte"
+  data-theme-dark="catppuccin_mocha">
+  <div class="blog-comments-header">
+    <span class="blog-comments-title">评论</span>
+  </div>
+  <div id="giscus-slot"></div>
+</section>
+<!-- BLOG-COMMENTS-END --><div class="footer"><div class="data-bar"></div></div></div></div></div><div id="right-content" class="leaf" style="--sidebar-width: var(--sidebar-width-right);"><div id="right-sidebar" class="sidebar"><div class="sidebar-handle"></div><div class="sidebar-topbar"><div class="topbar-content"><label class="theme-toggle-container" for="theme-toggle-input" id=""><input class="theme-toggle-input" type="checkbox" id="theme-toggle-input"><div class="toggle-background"></div></label></div><div class="clickable-icon sidebar-collapse-icon"><svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="svg-icon"><path d="M21 3H3C1.89543 3 1 3.89543 1 5V19C1 20.1046 1.89543 21 3 21H21C22.1046 21 23 20.1046 23 19V5C23 3.89543 22.1046 3 21 3Z"></path><path d="M10 4V20"></path><path d="M4 7H7"></path><path d="M4 10H7"></path><path d="M4 13H7"></path></svg></div></div><div class="sidebar-content-wrapper"><div id="right-sidebar-content" class="leaf-content"><div class="graph-view-wrapper"><div class="feature-header"><div class="feature-title">Interactive Graph</div></div><div class="graph-view-placeholder">
+		<div class="graph-view-container">
+			<div class="graph-icon graph-expand" role="button" aria-label="Expand" data-tooltip-position="top"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg></div>
+			<div class="graph-icon graph-global" role="button" aria-label="Global Graph" data-tooltip-position="top"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-git-fork"><circle cx="12" cy="18" r="3"></circle><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="6" r="3"></circle><path d="M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9"></path><path d="M12 12v3"></path></svg></div>
+			<canvas id="graph-canvas" class="hide" width="512px" height="512px"></canvas>
+		</div>
+		</div></div><div id="outline" class=" tree-container"><div class="feature-header"><div class="feature-title">Table Of Contents</div><button class="clickable-icon nav-action-button tree-collapse-all" aria-label="Collapse All"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg></button></div><div class="tree-item" data-depth="1"><a class="tree-item-self is-clickable" href="00_inbox/agent/skill.html#SKILL_0" data-path="#SKILL_0"><div class="tree-item-inner heading-link" heading-name="SKILL">SKILL</div></a><div class="tree-item-children"></div></div><div class="tree-item mod-collapsible" data-depth="1"><a class="tree-item-self is-clickable mod-collapsible" href="00_inbox/agent/skill.html#Agent_Skills_简介_0" data-path="#Agent_Skills_简介_0"><div class="tree-item-icon collapse-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></div><div class="tree-item-inner heading-link" heading-name="Agent Skills 简介">Agent Skills 简介</div></a><div class="tree-item-children"><div class="tree-item" data-depth="2"><a class="tree-item-self is-clickable" href="00_inbox/agent/skill.html#编写_Skill_0" data-path="#编写_Skill_0"><div class="tree-item-inner heading-link" heading-name="编写 Skill">编写 Skill</div></a><div class="tree-item-children"></div></div><div class="tree-item" data-depth="2"><a class="tree-item-self is-clickable" href="00_inbox/agent/skill.html#读取流程_0" data-path="#读取流程_0"><div class="tree-item-inner heading-link" heading-name="读取流程">读取流程</div></a><div class="tree-item-children"></div></div></div></div></div></div></div><script defer="">let rs = document.querySelector("#right-sidebar"); rs.classList.toggle("is-collapsed", window.innerWidth < 768); rs.style.setProperty("--sidebar-width", localStorage.getItem("sidebar-right-width"));</script></div></div></div></div></body></html>
