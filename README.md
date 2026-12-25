@@ -1,3 +1,5 @@
 # markdown-note
 
-My personal markdown notes for learning AI. The article was written using **obsidian**。
+My personal Markdown notes on learning AI, written in **Obsidian**.
+
+Read selected notes online at [Green's Notes](https://greenhandhand.github.io/markdown-note/).
