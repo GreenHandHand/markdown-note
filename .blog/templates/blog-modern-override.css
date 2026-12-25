@@ -23,6 +23,16 @@ html body.publish {
   --font-text-size: var(--reader-font-size) !important;
   --font-monospace: "Maple Mono NF CN", "Maple Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace !important;
   --reader-font-family: Georgia, "Times New Roman", "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", serif;
+  /* Snappy, low-latency interaction tokens for reading pages */
+  --anim-duration-superfast: 35ms !important;
+  --anim-duration-fast: 60ms !important;
+  --anim-duration-moderate: 80ms !important;
+  --anim-duration-slow: 100ms !important;
+  --transition-hover-bg: background-color 0.07s ease !important;
+  --transition-hover-color: color 0.07s ease !important;
+  --transition-hover-color-fast: color 0.05s ease !important;
+  --transition-hover-box-shadow: none !important;
+  --transition-text-decoration-color: none !important;
 }
 
 body.reader-wide {
@@ -214,7 +224,7 @@ body,
   background: linear-gradient(90deg, var(--ctp-blue-hex), var(--ctp-mauve-hex), var(--ctp-sapphire-hex));
   z-index: 75;
   pointer-events: none;
-  transition: width 0.08s linear;
+  transition: none;
 }
 
 .blog-top-header {
@@ -241,7 +251,7 @@ body,
   color: var(--text-muted) !important;
   text-decoration: none !important;
   white-space: nowrap;
-  transition: color 0.15s ease;
+  transition: color 0.07s ease;
 }
 
 .blog-breadcrumbs a:hover {
@@ -571,7 +581,7 @@ body #center-content > .obsidian-document > .markdown-preview-sizer {
   border-radius: 4px;
   color: var(--text-faint) !important;
   line-height: 1.45 !important;
-  transition: color 0.16s ease, padding-left 0.18s ease !important;
+  transition: color 0.07s ease !important;
   background: transparent !important;
 }
 
@@ -584,7 +594,7 @@ body #center-content > .obsidian-document > .markdown-preview-sizer {
   height: 1.5px;
   background: var(--background-modifier-border);
   transform: translateY(-50%);
-  transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease;
+  transition: width 0.09s ease, background-color 0.07s ease;
 }
 
 #outline .tree-item[data-depth="3"] > a.tree-item-self::before {
@@ -604,7 +614,6 @@ body #center-content > .obsidian-document > .markdown-preview-sizer {
 #outline a.tree-item-self.blog-toc-active {
   color: var(--text-normal) !important;
   font-weight: 580;
-  padding-left: 22px !important;
 }
 
 #outline a.tree-item-self.blog-toc-active::before {
@@ -703,39 +712,64 @@ body #center-content > .obsidian-document > .markdown-preview-sizer {
 
 .math.math-block {
   position: relative;
-  border-radius: 8px;
-  padding: 0.3rem 0.5rem !important;
-  margin: 0.35rem 0;
-  transition: background-color 0.16s ease;
+  border-radius: 7px;
+  padding: 0.08rem 0.35rem !important;
+  margin: 0.06rem 0 !important;
+  transition: none;
 }
 
 .math.math-block:hover {
-  background-color: color-mix(in srgb, var(--ctp-lavender-hex) 6%, transparent);
+  background-color: color-mix(in srgb, var(--ctp-lavender-hex) 5.5%, transparent);
 }
 
+.markdown-rendered mjx-container[display],
+.markdown-rendered mjx-container[display="true"],
 .math.math-block mjx-container[display="true"] {
   overflow-x: auto !important;
   overflow-y: hidden !important;
-  padding: 0.35rem 0 !important;
+  margin: 0.12rem 0 !important;
+  padding: 0.1rem 0 !important;
   scrollbar-width: thin;
+}
+
+/* Tighten vertical gap between prose paragraphs and adjacent display math */
+.markdown-rendered .el-p:has(+ .el-div > .math.math-block) > p,
+.markdown-rendered p:has(+ .math.math-block),
+.markdown-rendered p:has(+ mjx-container[display]) {
+  margin-bottom: 0.28rem !important;
+}
+
+.markdown-rendered .el-div:has(> .math.math-block) + .el-p > p,
+.markdown-rendered .math.math-block + p,
+.markdown-rendered mjx-container[display] + p {
+  margin-top: 0.28rem !important;
+}
+
+.markdown-rendered .callout-content p:has(> mjx-container[display]),
+.markdown-rendered .callout-content p:has(+ .math.math-block) {
+  margin-bottom: 0.22rem !important;
+}
+
+.markdown-rendered .callout-content .math.math-block + p {
+  margin-top: 0.22rem !important;
 }
 
 .blog-tex-copy {
   position: absolute;
-  top: 6px;
-  right: 8px;
+  top: 4px;
+  right: 6px;
   border: 1px solid var(--background-modifier-border) !important;
   background: var(--background-primary) !important;
   box-shadow: none !important;
   color: var(--text-faint) !important;
   font-family: "Maple Mono NF CN", ui-monospace, monospace !important;
   font-size: 10.5px !important;
-  height: 22px !important;
+  height: 21px !important;
   padding: 0 7px !important;
   border-radius: 4px !important;
   cursor: pointer;
   opacity: 0;
-  transition: opacity 0.15s ease, color 0.15s ease;
+  transition: opacity 0.06s linear;
 }
 
 .math.math-block:hover .blog-tex-copy {
@@ -894,13 +928,11 @@ body.theme-dark .markdown-rendered mark {
   color: var(--text-normal);
   pointer-events: none;
   opacity: 0;
-  transform: translateY(4px);
-  transition: opacity 0.15s ease, transform 0.15s ease;
+  transition: opacity 0.06s linear;
 }
 
 .blog-fn-popover.visible {
   opacity: 1;
-  transform: translateY(0);
 }
 
 /* Inline Equation \ref{...} Link, Floating Equation Preview & Block Target Highlight */
@@ -912,7 +944,7 @@ body.theme-dark .markdown-rendered mark {
   padding: 0 2px;
   border-radius: 3px;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.07s ease, color 0.07s ease;
 }
 
 .markdown-rendered a.blog-eq-ref:hover {
@@ -942,7 +974,7 @@ body.theme-dark .markdown-rendered mark {
 }
 
 .blog-target-flash {
-  animation: blogTargetPulse 1.6s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: blogTargetPulse 0.7s ease-out;
   border-radius: 6px;
 }
 
@@ -951,6 +983,7 @@ body.theme-dark .markdown-rendered mark {
   background-color: var(--background-primary) !important;
   border: 1px solid var(--background-modifier-border) !important;
   box-shadow: 0 18px 48px rgba(17, 17, 27, 0.22) !important;
+  transition: opacity 0.06s linear !important;
 }
 
 .file-preview.popover .blog-article-masthead,
@@ -1061,16 +1094,15 @@ body.theme-dark .markdown-rendered mark {
   color: var(--text-muted);
   cursor: pointer;
   transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    color 0.16s ease,
-    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    background-color 0.07s ease,
+    border-color 0.07s ease,
+    color 0.07s ease;
 }
 
 .markdown-rendered .callout.is-collapsible > .callout-title > .callout-fold svg {
   width: 15px !important;
   height: 15px !important;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.08s ease;
 }
 
 .markdown-rendered .callout.is-collapsible > .callout-title:hover > .callout-fold {
@@ -1083,11 +1115,10 @@ body.theme-dark .markdown-rendered mark {
   background-color: color-mix(in srgb, var(--callout-color, var(--ctp-blue-hex)) 24%, transparent);
   border-color: color-mix(in srgb, var(--callout-color, var(--ctp-blue-hex)) 44%, transparent);
   color: var(--callout-color, var(--text-normal));
-  transform: scale(1.08);
 }
 
-.markdown-rendered .callout.is-collapsible > .callout-title > .callout-fold:active {
-  transform: scale(0.93);
+.markdown-rendered .callout > .callout-content {
+  transition: none !important;
 }
 
 .markdown-rendered .callout:not([data-callout="definition"]):not([data-callout="title"]) > .callout-content {
@@ -1414,7 +1445,7 @@ body.theme-dark .markdown-rendered img:not(.svg-icon) {
   background: color-mix(in srgb, var(--ctp-lavender-hex) 4%, var(--background-primary)) !important;
   padding: 0.42rem 0.85rem !important;
   color: var(--ctp-blue-hex) !important;
-  transition: border-color 0.15s ease, background-color 0.15s ease !important;
+  transition: border-color 0.07s ease, background-color 0.07s ease !important;
 }
 
 #backlinks .backlink:hover {
@@ -1446,7 +1477,7 @@ body.theme-dark .markdown-rendered img:not(.svg-icon) {
   border: 1px solid var(--background-modifier-border);
   border-radius: 9px;
   text-decoration: none !important;
-  transition: border-color 0.16s ease, background-color 0.16s ease;
+  transition: border-color 0.07s ease, background-color 0.07s ease;
 }
 
 .blog-pn-link:hover {
@@ -1468,7 +1499,7 @@ body.theme-dark .markdown-rendered img:not(.svg-icon) {
   font-size: 15px;
   font-weight: 580;
   color: var(--text-normal);
-  transition: color 0.15s ease;
+  transition: color 0.07s ease;
 }
 
 .blog-pn-link:hover .blog-pn-title {

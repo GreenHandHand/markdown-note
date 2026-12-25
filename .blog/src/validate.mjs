@@ -19,7 +19,8 @@ function decodeHtmlEntities(str) {
   });
 }
 
-export function validatePages(pages, exists) {
+export function validatePages(pages, exists, siteUrl) {
+  const siteRoot = siteUrl ? new URL(siteUrl).pathname.replace(/\/+$/, "") + "/" : "/";
   const errors = [];
   const targets = new Map();
   const links = [];
@@ -64,7 +65,8 @@ export function validatePages(pages, exists) {
   for (const [file, text, base] of links) {
     try {
       const url = new URL(text, base);
-      const target = decodeURIComponent(url.pathname.slice(1)) || "index.html";
+      const prefix = file === "404.html" && url.pathname.startsWith(siteRoot) ? siteRoot : "/";
+      const target = decodeURIComponent(url.pathname.slice(prefix.length)) || "index.html";
       const id = decodeURIComponent(url.hash.slice(1));
       if (!targets.has(target) && !exists(target)) errors.push(file + " 缺失文件 " + target);
       else if (id && targets.has(target) && !targets.get(target).has(id)) {
@@ -77,7 +79,7 @@ export function validatePages(pages, exists) {
   return errors;
 }
 
-export function validateOutput(dir) {
+export function validateOutput(dir, siteUrl) {
   const pages = new Map();
   for (const file of fs.readdirSync(dir, { recursive: true })) {
     const posixFile = String(file).replaceAll("\\", "/").normalize("NFC");
@@ -94,6 +96,6 @@ export function validateOutput(dir) {
   const errors = validatePages(pages, (file) => {
     const full = path.resolve(dir, file);
     return full.startsWith(dir + path.sep) && fs.statSync(full, { throwIfNoEntry: false })?.isFile();
-  });
+  }, siteUrl);
   if (errors.length) throw Error("静态产物校验失败\n" + errors.join("\n"));
 }

@@ -6,7 +6,7 @@ import { MJX_STYLE_RE, buildUnifiedMathJaxCss, repairEquationCitations, injectBl
 export * from "../patches/native-markup.mjs";
 import fs from "node:fs";
 import path from "node:path";
-import { esc } from "../web/matching.js";
+import { esc, compareTopicPosts } from "../web/matching.js";
 
 const HEAD_INJECT_RE = /<!-- BLOG-HEAD-START -->[\s\S]*?<!-- BLOG-HEAD-END -->/g;
 const NAV_INJECT_RE = /<!-- BLOG-NAV-START -->[\s\S]*?<!-- BLOG-NAV-END -->/g;
@@ -346,12 +346,28 @@ export function postprocessExportedSite({
     "utf8",
   );
 
+  // Build per-topic ordered sequence so Prev/Next follows chapter progression within the same topic
+  const prevNextBySlug = new Map();
+  const postsByCategory = new Map();
+  for (const p of posts) {
+    if (!postsByCategory.has(p.category)) postsByCategory.set(p.category, []);
+    postsByCategory.get(p.category).push(p);
+  }
+  for (const group of postsByCategory.values()) {
+    const ordered = [...group].sort(compareTopicPosts);
+    for (let i = 0; i < ordered.length; i++) {
+      prevNextBySlug.set(ordered[i].slug, {
+        prevPost: ordered[i - 1] || null,
+        nextPost: ordered[i + 1] || null,
+      });
+    }
+  }
+
   // Pass 2: Sanitize unpublished links, resolve cross-page heading anchors, and inject editorial chrome
   for (let idx = 0; idx < notes.length; idx++) {
     const note = notes[idx];
     const p = note.post;
-    const prevPost = posts[idx - 1] || null;
-    const nextPost = posts[idx + 1] || null;
+    const { prevPost = null, nextPost = null } = prevNextBySlug.get(note.slug) || {};
     let content = rawHtmlMap.get(note.exportRel);
 
     content = sanitizeAndResolveHtmlLinks({
@@ -396,9 +412,9 @@ export function postprocessExportedSite({
 <link rel="stylesheet" href="site-lib/styles/mathjax-complete.css?v=${buildVer}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="site-lib/styles/blog-modern-override.css?v=${buildVer}">
 <script src="../assets/posts.js?v=${buildVer}"></script>
 <script type="module" src="../assets/search.js?v=${buildVer}"></script>

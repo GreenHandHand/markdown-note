@@ -1,0 +1,23 @@
+{{HEAD}}
+  <meta name="robots" content="noindex" />
+  <style>
+    body { display: grid; place-items: center; padding: 1.5rem; }
+    main { width: min(100%, 31rem); padding-bottom: 10vh; }
+    .site-brand { color: var(--ink-meta); }
+    h1 { margin: 1.25rem 0 0.5rem; font: 600 clamp(1.4rem, 5vw, 2rem)/1.5 var(--font-heading); }
+    p { color: var(--ink-body); line-height: 1.82; }
+    nav { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-top: 2rem; color: var(--accent); }
+    nav a:hover { text-decoration: underline; text-underline-offset: 0.25em; }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="site-brand" href="{{ROOT}}index.html">{{AUTHOR}}</a>
+    <h1>{{HEADING}}</h1>
+    <p>{{MESSAGE}}</p>
+    <nav aria-label="继续阅读">
+      {{NAV}}
+    </nav>
+  </main>
+</body>
+</html>

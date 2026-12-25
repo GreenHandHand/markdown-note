@@ -280,7 +280,17 @@ export function analyzePublishedNotes(publishedRecords, config, assetResolver) {
     const category = String(
       fm.category || config.categories?.[record.key] || folder || tags[0] || "随笔",
     ).trim();
-    const topicIndex = config.topic_order?.[category]?.indexOf(title) ?? -1;
+    const normOrderToken = (s) => String(s ?? "").normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+    const stem = basenameNoExt(record.key);
+    const topicList = config.topic_order?.[category] || [];
+    const topicIndex = topicList.findIndex((entry) => {
+      const target = normOrderToken(entry);
+      return (
+        target === normOrderToken(title) ||
+        target === normOrderToken(stem) ||
+        target === normOrderToken(record.key)
+      );
+    });
     const featuredIdx = Object.keys(config.featured || {}).indexOf(title);
     const wc = bodyForStats.match(/[\p{Script=Han}]|[A-Za-z0-9_]+/gu)?.length || 0;
 

@@ -177,6 +177,36 @@ test("summaries skip leading fragments & inline footnotes; topic order overrides
   assert.equal(list.sort(compareTopicPosts)[0].title, "REINFORCE");
 });
 
+test("reading-page prev/next links stay within the same category ordered by topic_order and frontmatter order", async (t) => {
+  const outDir = temporary(t);
+  const config = {
+    ...loadConfig(),
+    topic_order: {
+      强化学习: ["马尔科夫决策过程", "REINFORCE 算法", "Actor-Critic 算法"],
+    },
+  };
+  const reader = createMemoryReader({
+    "rl/ac.md": "---\npublish: true\ndate: 2026-12-23\nslug: ac\ncategory: 强化学习\n---\n# Actor-Critic 算法\n\n正文",
+    "rl/reinforce.md": "---\npublish: true\ndate: 2026-12-22\nslug: reinforce\ncategory: 强化学习\n---\n# REINFORCE 算法\n\n正文",
+    "rl/mdp.md": "---\npublish: true\ndate: 2026-12-25\nslug: mdp\ncategory: 强化学习\n---\n# 马尔科夫决策过程\n\n正文",
+    "rl/intro.md": "---\npublish: true\ndate: 2026-12-24\nslug: intro\ncategory: 强化学习\norder: 0\n---\n# 强化学习引论\n\n正文",
+    "agent/skills.md": "---\npublish: true\ndate: 2026-12-23\nslug: skills\ncategory: Agent\n---\n# Agent Skills 简介\n\n正文",
+  });
+  await mockBuild({ outDir, reader, config });
+  const read = (f) => fs.readFileSync(path.join(outDir, f), "utf8");
+  // Frontmatter order: 0 places 强化学习引论 before topic_order[0] (1 -> 马尔科夫决策过程 -> 2 -> REINFORCE -> 3 -> AC)
+  const mdpHtml = read("posts/rl/mdp.html");
+  assert.match(mdpHtml, /← 上一篇[\s\S]*强化学习引论/);
+  assert.match(mdpHtml, /下一篇 →[\s\S]*REINFORCE 算法/);
+  const reinforceHtml = read("posts/rl/reinforce.html");
+  assert.match(reinforceHtml, /← 上一篇[\s\S]*马尔科夫决策过程/);
+  assert.match(reinforceHtml, /下一篇 →[\s\S]*Actor-Critic 算法/);
+  assert.doesNotMatch(reinforceHtml, /Agent Skills 简介/);
+  // Single-post topic omits .blog-prev-next entirely
+  const agentHtml = read("posts/agent/skills.html");
+  assert.doesNotMatch(agentHtml, /class="blog-prev-next"/);
+});
+
 test("Giscus comments inject when configured, and missing eqref or UTF-8 BOM publish typos behave safely", async (t) => {
   const outDir = temporary(t);
   const reader = data("参见未定义公式 $\\ref{eq:99}$。\n\n[^dup]: 第一处\n\n[^dup]: 第二处");
@@ -219,6 +249,20 @@ test("Giscus comments inject when configured, and missing eqref or UTF-8 BOM pub
     }),
     /publish 属性需要布尔值/,
   );
+});
+
+test("unpublished notices and missing URLs have separate pages under the Pages project path", async (t) => {
+  const outDir = temporary(t);
+  const config = { ...loadConfig(), site_url: "https://example.org/notes/" };
+  await mockBuild({ reader: data("正文"), config, outDir });
+  const draft = fs.readFileSync(path.join(outDir, "unpublished.html"), "utf8");
+  const missing = fs.readFileSync(path.join(outDir, "404.html"), "utf8");
+  assert.ok(draft.includes("404?・ࡇ・") && draft.includes("你没有点错链接，我还没写完 XD"));
+  assert.ok(draft.includes("← 返回原文"));
+  assert.ok(missing.includes("404!") && missing.includes("这次是真的没找到。"));
+  assert.ok(missing.includes('href="/notes/index.html">← 返回首页'));
+  assert.ok(missing.includes('href="/notes/assets/theme.css"'));
+  assert.doesNotMatch(missing, /返回原文|document\.referrer/);
 });
 
 test("unpublished links keep safe labels and resolve to the actual exported article & heading once published", async (t) => {

@@ -21,7 +21,7 @@ export const edits = [
   ],
   ["scroll-target", "webpage.js",
     'scrollToHeader(t){console.log("Scrolling to header",t);const e=this.findHeader((e=>e.id==t));e&&e.scrollTo()}',
-    'scrollToHeader(t){console.log("Scrolling to header",t);const e=this.headers.map((h=>h.findByID(t))).find(Boolean);if(e){e.scrollTo()}else{let _bh=t;try{_bh=decodeURIComponent(_bh)}catch(_){}const _el=this.documentEl?.querySelector("#"+CSS.escape(_bh.replace(/^#/,"")));if(_el){let _p=_el.closest(".callout");while(_p){_p.classList.remove("is-collapsed");const _cc=_p.querySelector(":scope > .callout-content");if(_cc)_cc.style.display="";_p=_p.parentElement?.closest(".callout")}_el.scrollIntoView({behavior:"smooth",block:"center"});_el.classList.remove("blog-target-flash");void _el.offsetWidth;_el.classList.add("blog-target-flash")}}}',
+    'scrollToHeader(t){console.log("Scrolling to header",t);const e=this.headers.map((h=>h.findByID(t))).find(Boolean);if(e){e.scrollTo({behavior:"auto",block:"start"})}else{let _bh=t;try{_bh=decodeURIComponent(_bh)}catch(_){}const _el=this.documentEl?.querySelector("#"+CSS.escape(_bh.replace(/^#/,"")));if(_el){let _p=_el.closest(".callout");while(_p){_p.classList.remove("is-collapsed");const _cc=_p.querySelector(":scope > .callout-content");if(_cc)_cc.style.display="";_p=_p.parentElement?.closest(".callout")}_el.scrollIntoView({behavior:"auto",block:"center"});_el.classList.remove("blog-target-flash");void _el.offsetWidth;_el.classList.add("blog-target-flash")}}}',
   ],
   ["graph-free", "webpage.js",
     "free(){Module._free(e(this,mt)),Module._free(e(this,ft)),Module._free(e(this,bt)),Module._free(e(this,vt)),Module._FreeMemory()}",

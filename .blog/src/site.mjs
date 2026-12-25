@@ -29,6 +29,19 @@ function fillTemplate(text, fields) {
 }
 
 const renderLink = (url, label) => `<a href="${esc(url)}">${esc(label)}</a>`;
+const formatInlineCode = (text) => esc(text).replace(/`([^`]+)`/g, "<code>$1</code>");
+
+function renderAboutSectionBody(sec, linksHtml) {
+  const paragraph = (text) =>
+    `<p>${formatInlineCode(text).replace(/\[([^\]]+)\]\(rss\.xml\)/g, '<a href="rss.xml">$1</a>')}</p>`;
+  const parts = (sec.paragraphs || []).map(paragraph);
+  if (Array.isArray(sec.items)) {
+    parts.push(`<ul>${sec.items.map((i) => `<li>${formatInlineCode(i)}</li>`).join("")}</ul>`);
+  }
+  if (sec.content) parts.push(paragraph(sec.content));
+  if (sec.show_links && linksHtml) parts.push(`<div class="hero-links">${linksHtml}</div>`);
+  return parts.join("");
+}
 
 function renderHead(config, title, prefix, description) {
   return fillTemplate(readTemplate("head.html"), {
@@ -40,31 +53,47 @@ function renderHead(config, title, prefix, description) {
 }
 
 export function renderHome(config) {
+  const linksHtml = (config.links || []).map((l) => renderLink(l.url, `${l.label} ↗`)).join("");
   return fillTemplate(readTemplate("index.html"), {
     HEAD: renderHead(config, config.site_title, "", config.bio),
     AUTHOR: esc(config.author),
     GRAPH: readTemplate("graph.svg"),
     SITE_TITLE: esc(config.site_title),
-    BIO_HTML: esc(config.bio),
+    BIO_HTML: formatInlineCode(config.bio),
     CURRENT_YEAR: String(new Date().getFullYear()),
-    HERO_LINKS_HTML: (config.links || []).map((l) => renderLink(l.url, `${l.label} ↗`)).join(""),
+    HERO_LINKS_HTML: linksHtml,
     ABOUT_HTML: (config.about_sections || [])
-      .map(
-        (sec) =>
-          `<div class="colophon-sec"><h2>${esc(sec.title)}</h2>` +
-          (sec.items
-            ? `<ul>${sec.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`
-            : `<p>${esc(sec.content)}</p>`) +
-          `</div>`,
-      )
+      .map((sec) => `<div class="colophon-sec"><h2>${esc(sec.title)}</h2>${renderAboutSectionBody(sec, linksHtml)}</div>`)
       .join(""),
   });
 }
 
-export function renderUnpublished(config) {
-  return fillTemplate(readTemplate("unpublished.html"), {
-    HEAD: renderHead(config, `暂未发布 · ${config.site_title}`, "", "这篇笔记还在整理中。"),
+function renderNotice(config, { root, heading, message, title, nav }) {
+  return fillTemplate(readTemplate("404.html"), {
+    HEAD: renderHead(config, `${title} · ${config.site_title}`, esc(root), message),
     AUTHOR: esc(config.author),
+    ROOT: esc(root),
+    HEADING: heading,
+    MESSAGE: message,
+    NAV: nav,
+  });
+}
+
+export function renderUnpublished(config) {
+  return renderNotice(config, {
+    root: "", title: "暂未发布", heading: "404?・ࡇ・",
+    message: "你没有点错链接，我还没写完 XD",
+    nav: readTemplate("unpublished.html").trim(),
+  });
+}
+
+function renderNotFound(config) {
+  // A 404 may be served at any depth under the Pages project path.
+  const root = new URL(config.site_url).pathname.replace(/\/+$/, "") + "/";
+  return renderNotice(config, {
+    root, title: "404", heading: "404!",
+    message: "这次是真的没找到。",
+    nav: renderLink(root + "index.html", "← 返回首页"),
   });
 }
 
@@ -87,6 +116,7 @@ function writeShell(outDir, posts, config) {
   );
   fs.writeFileSync(path.join(outDir, "index.html"), renderHome(config));
   fs.writeFileSync(path.join(outDir, "unpublished.html"), renderUnpublished(config));
+  fs.writeFileSync(path.join(outDir, "404.html"), renderNotFound(config));
 
   const base = config.site_url.replace(/\/+$/, "") + "/";
   const items = posts.slice(0, 30).map((p) => {
@@ -159,8 +189,9 @@ export function checkPageLinks({ config }) {
   const pages = new Map([
     ["index.html", renderHome(config)],
     ["unpublished.html", renderUnpublished(config)],
+    ["404.html", renderNotFound(config)],
   ]);
-  return validatePages(pages, (file) => file === "rss.xml" || file.startsWith("assets/"));
+  return validatePages(pages, (file) => file === "rss.xml" || file.startsWith("assets/"), config.site_url);
 }
 
 export async function analyzeSite({
@@ -305,7 +336,7 @@ export async function buildSite({
       "utf8",
     );
 
-    validateOutput(stagingDir);
+    validateOutput(stagingDir, config.site_url);
     batch?.commit?.();
     installOutput(stagingDir, outDir);
   } catch (error) {

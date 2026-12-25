@@ -283,10 +283,10 @@ export async function runCheck({
   };
 }
 
-function deployDistToGhPages({ repoDir, distDir, headSha, remoteName, approvedUrl, expectedSha }) {
+function deployDistToGhPages({ repoDir, distDir, headSha, remoteName, approvedUrl, expectedSha, siteUrl }) {
   if (pagesUrl(repoDir, remoteName) !== approvedUrl) throw Error("发布远端已变化，请重新检查");
   verifyOutput(distDir);
-  validateOutput(distDir);
+  validateOutput(distDir, siteUrl);
   const manifest = JSON.parse(fs.readFileSync(path.join(distDir, "manifest.json"), "utf8"));
   if (manifest.version !== 2 || manifest.headSha !== headSha || !fs.existsSync(path.join(distDir, ".nojekyll"))) {
     throw Error("发布产物与确认的版本不一致");
@@ -469,6 +469,7 @@ export async function runRelease({
     throw Error("导出期间工作区发生变化，停止发布");
   }
   deployDistToGhPages({
+    siteUrl: config.site_url,
     repoDir, distDir: outDir, headSha: ready.headSha, remoteName, approvedUrl, expectedSha,
   });
   console.log(`已更新 ${remoteName}/gh-pages。`);
@@ -493,6 +494,7 @@ export async function startPreviewServer({
   });
   const prefix = new URL(analysis.config.site_url).pathname.replace(/\/+$/, "");
   const rootReal = fs.realpathSync(outDir);
+  const notFound = fs.readFileSync(path.join(rootReal, "404.html"));
   const server = http.createServer((req, res) => {
     let rawPath;
     try {
@@ -509,7 +511,7 @@ export async function startPreviewServer({
       return;
     }
     if (!fs.lstatSync(candidate, { throwIfNoEntry: false })?.isFile() || !fs.realpathSync(candidate).startsWith(rootReal + path.sep)) {
-      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Not Found");
+      res.writeHead(404, { "Content-Type": MIME_TYPES[".html"], "Cache-Control": "no-cache" }).end(notFound);
       return;
     }
     const ext = path.extname(candidate).toLowerCase();

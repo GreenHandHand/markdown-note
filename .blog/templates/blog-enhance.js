@@ -195,7 +195,7 @@
       topBtn.title = "回到顶部";
       topBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>`;
       topBtn.addEventListener("click", () => {
-        scroller()?.scrollTo({ top: 0, behavior: "smooth" });
+        scroller()?.scrollTo({ top: 0, behavior: "auto" });
       });
       document.body.appendChild(topBtn);
     }
@@ -359,7 +359,7 @@
           headings.forEach((h) => observer.observe(h));
         }
       }
-    }, 300);
+    }, 40);
 
     // 6. Clean Trailing Legacy Navigation Line
     if (sizer) {
@@ -491,7 +491,7 @@
           e.preventDefault();
           e.stopPropagation();
           fnPop.classList.remove("visible");
-          targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+          targetEl.scrollIntoView({ behavior: "auto", block: "center" });
           targetEl.classList.remove("blog-target-flash");
           void targetEl.offsetWidth;
           targetEl.classList.add("blog-target-flash");
@@ -535,7 +535,7 @@
               ? parentCallout.parentElement.closest(".callout")
               : null;
           }
-          eqEl.scrollIntoView({ behavior: "smooth", block: "center" });
+          eqEl.scrollIntoView({ behavior: "auto", block: "center" });
           eqEl.classList.remove("blog-target-flash");
           void eqEl.offsetWidth;
           eqEl.classList.add("blog-target-flash");
@@ -612,12 +612,28 @@
   }
 
   function attachSpaHook() {
+    if (window.FilePreviewPopover?.prototype && !window.__blogFastPreviewPatched) {
+      window.__blogFastPreviewPatched = true;
+      window.FilePreviewPopover.prototype.startShowTimeout = function () {
+        this.clearShowTimeout();
+        this.showTimeout = window.setTimeout(() => this.show(), 160);
+      };
+      window.FilePreviewPopover.prototype.startRemoveTimeout = function () {
+        this.clearRemoveTimeout();
+        this.hoverTimeout = window.setTimeout(() => this.remove(), 140);
+      };
+    }
     if (
       window.ObsidianSite &&
       typeof ObsidianSite.onDocumentLoad === "function" &&
       !window.__blogSpaHooked
     ) {
       window.__blogSpaHooked = true;
+      // Eliminate Webpage HTML Export's 2x200ms artificial sleep & fade flash on internal page switches
+      ObsidianSite.showLoading = async function (_show, el = this.centerContentEl) {
+        el?.classList.remove("hide");
+        this.loadingEl?.classList.remove("show");
+      };
       ObsidianSite.onDocumentLoad((doc) => {
         if (doc?.isMainDocument === false) return;
         requestAnimationFrame(initEnhancements);

@@ -512,6 +512,23 @@
   line-height: 1.86;
   color: var(--ink-body);
 }
+.colophon-sec :is(p, ul) + :is(p, ul, .hero-links) {
+  margin-top: 0.75rem;
+}
+.colophon-sec p a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.colophon-sec code,
+.hero-bio code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  padding: 0.12em 0.42em;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ctp-lavender) 11%, transparent);
+  color: var(--ink);
+}
 .colophon-sec ul {
   list-style: none;
   display: flex;
