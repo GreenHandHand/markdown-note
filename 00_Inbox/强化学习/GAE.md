@@ -410,3 +410,79 @@ $$
 > 因此，$\gamma$ 决定了我们希望智能体在多大程度上重视未来的收益，而 $\lambda$ 决定了我们在估计这些收益时，在多大程度上依赖实际采样与价值网络的预测。
 
 ## GAE 的算法实现
+
+到目前为止，我们已经知道如何利用广义优势估计来评价当前动作。在实际训练过程中，我们通常会利用策略网络与环境进行交互，采集一段轨迹，然后计算轨迹上每一个时间步的优势估计，并据此更新策略网络。
+
+然而，根据广义优势估计的定义，计算任意一个时间步的优势都需要考虑之后所有时间步的 TD 误差。如果直接按照定义逐个计算，那么对于一条长度为 $T$ 的轨迹，我们需要重复计算大量相同的内容，整个过程的时间复杂度为 $\mathcal{O}(T^{2})$。
+
+注意到，相邻两个时间步的优势估计共享了几乎所有后续的交互信息。我们能否利用这一性质，在一次遍历中计算出整条估计的优势估计？
+
+### 广义优势估计的递推计算
+
+为了简化表示，接下来我们将 $\hat{A}_{t}^{\text{GAE}(\gamma,\lambda)}$ 简记为 $\hat{A}_{t}$。
+
+回顾式 $\ref{eq:6}$，将当前时间步的 TD 误差单独提取出来，可以发现神域部分恰好就是下一时间步的优势估计乘以 $\gamma\lambda$。
+$$
+\begin{align}
+\hat{A}_{t}&=\sum_{k=0}^{T-t-1}(\gamma\lambda)^{k}\delta_{t+k} \\
+&=\delta_{t}+\sum_{k=1}^{T-t-1}(\gamma\lambda)^{k}\delta_{t+k} \\
+&=\delta_{t}+\gamma\lambda \sum_{k=0}^{T-t-2}(\gamma\lambda)^{k}\delta_{t+1+k} \\
+&=\delta_{t}+\gamma\lambda \hat{A}_{t+1}
+\end{align}
+$$
+因此，只要我们已经计算出了下一时间步的优势估计，就可以结合当前的 TD 误差，直接得到当前时间步的优势估计。
+
+> [!definition|Definition] 广义优势估计的递推公式
+> $$
+> \begin{align}
+> \delta_{t}&=r_{t}+\gamma V_{\omega}(s_{t+1})-V_{\omega}(s_{t}) \\
+> \hat{A}_{t}&=\delta_{t}+\gamma\lambda \hat{A}_{t+1}
+> \end{align}\tag{7}
+> $$
+> 对于一条完整的采样轨迹，令 $V_{\omega}(s_{T})=0$，并初始化 $\hat{A}_{T}=0$。
+
+与之前计算 [[00_Inbox/强化学习/REINFORCE算法#REINFORCE 算法流程|Reward-to-go]] 的过程类似，我们可以从轨迹的最后一个时间步开始，按照时间顺序反向遍历整条轨迹。每个时间步只需要进行一次常数时间的计算，因此计算整条轨迹优势估计的时间复杂度降低到了 $\mathcal{O}(T)$。
+
+### 价值网络的学习目标
+
+回顾之前在 [[00_Inbox/强化学习/Actor-Critic算法|Actor-Critic算法]]中得到的策略网络与价值网络的更新公式，将其中的单步优势估计 $\delta_{t}$ 替换为广义优势估计 $\hat{A}_{t}$，可以得到
+$$
+\begin{align}
+\theta&\leftarrow\theta+\alpha_{\theta}\gamma^{t}\hat{A}_{t}\nabla_{\theta}\log \pi_{\theta}(a_{t}\mid s_{t}) \\
+\omega&\leftarrow \omega+\alpha_{\omega}\hat{A}_{t}\nabla_{\omega}V_{\omega}(s_{t})
+\end{align}
+$$
+让我们进一步观察价值网络的更新公式。根据式 $\ref{eq:3}$，将其中的关于优势估计展开，并利用 $\sum_{n=1}^{N}w_{n}=1$，有
+$$
+\begin{align}
+\omega&\leftarrow \omega+\alpha_{\omega}\left( \sum_{n=1}^{N}w_{n}\hat{A}_{t}^{(n)} \right) \nabla_{\omega}V_{\omega}(s_{t}) \\
+	&=\omega+\alpha_{\omega}\left( \sum_{n=}^{N}w_{n}\left( \hat{G}_{t}^{(n)}-V_{\omega}(s_{t}) \right)  \right)\nabla_{\omega}V_{\omega}(s_{t}) \\
+	&=\omega+\alpha_{\omega}\left( \underbrace{\sum_{n=1}^{N}w_{n}\hat{G}_{t}^{(n)}}_{\text{学习目标}}-V_{\omega}(s_{t}) \right) \nabla_{\omega}V_{\omega}(s_{t})
+\end{align}
+$$
+可以发现，随着我们将单步优势估计替换为不同步数优势估计的加权平均，价值网络的学习目标也由单步目标变为了不同步数回报的加权平均。我们将这一新的学习目标称为 **λ-return**。
+
+> [!definition|Definition] λ-return
+> 对于一条完整的采样轨迹，记 $N=T-t$，定义 λ-return 为
+> $$
+> \begin{align}
+> \hat{G}_{t}^{\lambda}&=\sum_{n=1}^{N}w_{n}\hat{G}_{t}^{(n)} \\
+> &=(1-\lambda)\sum_{n=1}^{N-1}\lambda^{n-1}\hat{G}_{t}^{(n)}+\lambda^{N-1}G_{t}
+> \end{align}
+> $$
+
+在实际计算过程中，由于 $\hat{A}_{t}=\hat{G}_{t}^{\lambda}-V_{\omega}(s_{t})$，因此只需要将之前计算得到的广义优势估计加上对应的状态价值预测，就可以直接得到价值网络的学习目标：
+$$
+\hat{G}_{t}^{\lambda}=\hat{A}_{t}+V_{\omega}(s_{t})
+$$
+
+> [!note] λ-return 的递推形式
+> 与广义优势估计类似，λ-return 同样具有递推形式。根据之前得到的 GAE 递推公式，利用 $\hat{A}_{t}=\hat{G}_{t}^{\lambda}-V_{\omega}(s_{t})$，有
+> $$
+> \begin{align}
+> \hat{G}_{t}^{\lambda}&=\hat{A}_{t}+V_{\omega}(s_{t}) \\
+> &=\delta_{t}+\gamma\lambda \hat{A}_{t+1}+V_{\omega}(s_{t}) \\
+> &=r_{t}+\gamma V_{\omega}(s_{t+1})+\gamma\lambda \left( \hat{G}_{t+1}^{\lambda}-V_{\omega}(s_{t+1}) \right)  \\
+> &=r_{t}+\gamma \left[ (1-\lambda)V_{\omega}(s_{t+1})+\lambda \hat{G}_{t+1}^{\lambda} \right] 
+> \end{align}
+> $$
