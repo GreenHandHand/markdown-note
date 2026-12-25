@@ -89,6 +89,30 @@ function readManifestFromRef(repoDir, sha) {
   }
 }
 
+function fetchRemoteBaselineManifest(repoDir, approvedUrl, branch, displayRef) {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "blog-gh-pages-meta-"));
+  const env = { ...process.env, GIT_ALLOW_PROTOCOL: "file:ssh:https:http:git" };
+  try {
+    const g = (args) =>
+      execFileSync("git", [`--git-dir=${tmpDir}`, ...args], {
+        env,
+        cwd: repoDir,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      }).trim();
+    g(["init", "-q"]);
+    g(["fetch", "-q", "--filter=blob:none", "--depth=1", "--no-tags", "--", approvedUrl, `+${branch}:refs/heads/gh-pages`]);
+    const sha = g(["rev-parse", "--verify", "refs/heads/gh-pages^{commit}"]);
+    let manifest = null;
+    try {
+      manifest = JSON.parse(g(["cat-file", "blob", "refs/heads/gh-pages:manifest.json"]));
+    } catch {}
+    return { ref: displayRef, sha, manifest };
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
 export function inspectGitWorkspace(repoDir) {
   const statusRaw = execFileSync(
     "git",
@@ -210,7 +234,7 @@ export async function runCheck({
   let isFastForward = true;
 
   if (baselineInfo) {
-    baselineManifest = readManifestFromRef(repoDir, baselineInfo.sha);
+    baselineManifest = baselineInfo.manifest ?? readManifestFromRef(repoDir, baselineInfo.sha);
     if (baselineManifest) {
       baseline = manifestToBaseline(baselineManifest);
       sourceCompareSha = baselineManifest.headSha || null;
@@ -283,7 +307,7 @@ export async function runCheck({
   };
 }
 
-function deployDistToGhPages({ repoDir, distDir, headSha, remoteName, approvedUrl, expectedSha, siteUrl }) {
+function deployDistToGhPages({ repoDir, distDir, headSha, remoteName, approvedUrl, expectedSha, siteUrl, showProgress = false }) {
   if (pagesUrl(repoDir, remoteName) !== approvedUrl) throw Error("发布远端已变化，请重新检查");
   verifyOutput(distDir);
   validateOutput(distDir, siteUrl);
@@ -298,25 +322,53 @@ function deployDistToGhPages({ repoDir, distDir, headSha, remoteName, approvedUr
     env[`GIT_${key}_EMAIL`] = "blog@localhost";
   }
   try {
-    const g = (...args) =>
+    const g = (args, inheritStderr = false) =>
       execFileSync("git", [`--git-dir=${tmpGitDir}`, `--work-tree=${distDir}`, ...args], {
-        env, cwd: repoDir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+        env,
+        cwd: repoDir,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", inheritStderr ? "inherit" : "pipe"],
       });
-    g("init", "-b", "gh-pages");
-    g("config", "core.autocrlf", "false");
-    g("add", "-f", "-A", "--", ":(exclude).blog-output-v1", ":(exclude).DS_Store", ":(exclude)**/.DS_Store");
-    g("commit", "--no-gpg-sign", "-m", `deploy blog (${headSha.slice(0, 7)})`);
+    g(["init", "-b", "gh-pages"]);
+    g(["config", "core.autocrlf", "false"]);
+    g(["add", "-f", "-A", "--", ":(exclude).blog-output-v1", ":(exclude).DS_Store", ":(exclude)**/.DS_Store"]);
+    g(["commit", "--no-gpg-sign", "-m", `deploy blog (${headSha.slice(0, 7)})`]);
     verifyOutput(distDir);
+    if (showProgress) {
+      console.log(`[4/4] 正在推送静态站点至 ${remoteName}/gh-pages...`);
+    }
     try {
-      g("push", `--force-with-lease=refs/heads/gh-pages:${expectedSha}`, "--", approvedUrl, "HEAD:refs/heads/gh-pages");
+      g(
+        [
+          "push",
+          ...(showProgress ? ["--progress"] : []),
+          `--force-with-lease=refs/heads/gh-pages:${expectedSha}`,
+          "--",
+          approvedUrl,
+          "HEAD:refs/heads/gh-pages",
+        ],
+        showProgress,
+      );
     } catch (error) {
       const detail = String(error.stderr || "").replaceAll(approvedUrl, remoteName);
       throw Error(`推送失败，请检查远端是否已更新及发布权限。\n${detail}`);
     }
+    try {
+      execFileSync(
+        "git",
+        ["-C", repoDir, "fetch", "--no-tags", tmpGitDir, `+refs/heads/gh-pages:refs/remotes/${remoteName}/gh-pages`],
+        {
+          env: { ...env, GIT_ALLOW_PROTOCOL: "file" },
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+        },
+      );
+    } catch {
+      git(repoDir, ["fetch", "--depth=1", "--no-tags", remoteName, `+refs/heads/gh-pages:refs/remotes/${remoteName}/gh-pages`], true);
+    }
   } finally {
     fs.rmSync(tmpGitDir, { recursive: true, force: true });
   }
-  git(repoDir, ["fetch", "--no-tags", remoteName, `+refs/heads/gh-pages:refs/remotes/${remoteName}/gh-pages`], true);
 }
 
 function pagesUrl(repoDir, remoteName) {
@@ -366,13 +418,18 @@ export async function runRelease({
     remoteBaseline = null;
     if (advertised) {
       expectedSha = advertised.split(/\s+/)[0];
-      git(repoDir, ["fetch", "--no-tags", remoteName, `+${branch}:${ref}`]);
-      remoteBaseline = detectBaselineRef(repoDir, ref);
-      const manifest = readManifestFromRef(repoDir, remoteBaseline.sha);
+      const cachedSha = git(repoDir, ["rev-parse", "--verify", `${ref}^{commit}`], true);
+      if (cachedSha === expectedSha) {
+        remoteBaseline = detectBaselineRef(repoDir, ref);
+      } else {
+        remoteBaseline = fetchRemoteBaselineManifest(repoDir, approvedUrl, branch, `${remoteName}/gh-pages`);
+      }
+      const manifest = remoteBaseline.manifest ?? readManifestFromRef(repoDir, remoteBaseline.sha);
       if (remoteBaseline.sha !== expectedSha || ![1, 2].includes(manifest?.version) ||
           !Array.isArray(manifest.notes) || !/^[a-f0-9]{40,64}$/.test(manifest.headSha)) {
         throw Error("gh-pages 已变化或不是本博客的部署分支，停止发布");
       }
+      remoteBaseline.manifest = manifest;
     }
     if (git(repoDir, ["remote"]).split("\n").includes("origin") &&
         git(repoDir, ["ls-remote", "--heads", "origin", "refs/heads/master"])) {
@@ -437,8 +494,13 @@ export async function runRelease({
       throw new Error("非交互终端下发布请显式传入 --yes 或使用 --dry-run 检查");
     }
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    const answer = (await rl.question("\n是否调用 Obsidian 导出并发布？[y/N] ")).trim().toLowerCase();
-    rl.close();
+    let answer = "";
+    try {
+      answer = (await rl.question("\n是否调用 Obsidian 导出并发布？[y/N] ")).trim().toLowerCase();
+    } finally {
+      rl.close();
+      process.stdin.pause();
+    }
     confirmed = answer === "y" || answer === "yes";
   }
   if (!confirmed) {
@@ -470,7 +532,13 @@ export async function runRelease({
   }
   deployDistToGhPages({
     siteUrl: config.site_url,
-    repoDir, distDir: outDir, headSha: ready.headSha, remoteName, approvedUrl, expectedSha,
+    repoDir,
+    distDir: outDir,
+    headSha: ready.headSha,
+    remoteName,
+    approvedUrl,
+    expectedSha,
+    showProgress: Boolean(!autoYes && process.stderr.isTTY),
   });
   console.log(`已更新 ${remoteName}/gh-pages。`);
   return { ...check, pushed: true };
