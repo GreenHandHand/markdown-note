@@ -131,8 +131,13 @@ $$
 
 为了方便后续的讨论，我们将新旧策略在同一状态下选择同一动作的概率比值记为 $r_{t}(\theta)$。
 $$
-r_{t}(\theta)=\dfrac{\pi_{\theta}(a_{t}\mid s_{t})}{\pi_{\theta_{\text{old}}}(a_{t}\mid s_{t})}
+r_{t}(\theta)=\dfrac{\pi_{\theta}(a_{t}\mid s_{t})}{\pi_{\theta_{\text{old}}}(a_{t}\mid s_{t})}\tag{4}
 $$
+将其代入式 $\ref{eq:2}$ 就可以得到利用旧策略估计新策略梯度的表达式：
+$$
+\nabla_{\theta}J(\theta)=\mathbb{E}_{\tau \sim p_{\theta_{\text{old}}}}\left[ \left( \prod\limits_{t=0}^{T-1} r_{t}(\theta) \right) g_{\theta}(\tau) \right] \tag{5}
+$$
+至此，我们已经从数学上解决了新旧策略采样分布不一致的问题。在满足重要性采样成立条件的情况下，即使使用旧策略采样得到的轨迹，我们仍然能够构造出新策略梯度的无偏估计。
 
 ### 重要性采样的局限
 
