@@ -110,7 +110,29 @@ $$
 
 那么，**如何计算一条轨迹在新旧策略下的概率比值？**
 
-回顾之前 [[00_Inbox/强化学习/REINFORCE算法#策略梯度的推导|策略梯度的推导]]，一条轨迹的生成概率，由初始状态分布、策略与环境的状态转移概率共同决定。
+回顾之前 [[00_Inbox/强化学习/REINFORCE算法#策略梯度的推导|策略梯度的推导]]，一条轨迹的生成概率，由初始状态分布、策略与环境的状态转移概率共同决定。由于策略参数的更新并不会改变初状态分布与环境的状态转移概率，因此在计算轨迹的概率比值时，这两部分可以直接抵消，于是有
+$$
+\dfrac{p_{\theta}(\tau)}{p_{\theta_{\text{old}}}}=\prod_{t=0}^{T-1}\dfrac{\pi_{\theta}(a_{t}\mid s_{t})}{\pi_{\theta_{\text{old}}}(a_{t}\mid s_{t})}
+$$
+
+> [!note] 轨迹概率比值的推导
+> 根据轨迹生成概率的定义，有
+> $$
+> p_{\theta}(\tau)=\rho_{0}(s_{0})\prod\limits_{t=0}^{T-1} \pi_{\theta}(a_{t}\mid s_{t})P(s_{t+1}\mid s_{t},a_{t})
+> $$
+> 对于同一条轨迹 $\tau$，分别计算其在新旧策略下的生成概率，可以得到
+> $$
+> \begin{align}
+> \dfrac{p_{\theta}(\tau)}{p_{\theta_{\text{old}}}(\tau)}&=\dfrac{\rho_{0}(s_{0})\prod\limits_{t=0}^{T-1}\pi_{\theta}(a_{t}\mid s_{t})P(s_{t+1}\mid s_{t},a_{t}) }{\rho_{0}(s_{0})\prod\limits_{t=0}^{T-1} \pi_{\theta_{\text{old}}}(a_{t}\mid s_{t})P(s_{t+1}\mid s_{t},a_{t})} \\
+> &=\prod\limits_{t=0}^{T-1} \dfrac{\pi_{\theta}(a_{t}\mid s_{t})}{\pi_{\theta_{\text{old}}}(a_{t}\mid s_{t})}
+> \end{align}
+> $$
+> 因此，即使我们不知道环境的状态转移概率，也能够计算出每条轨迹的重要性权重。
+
+为了方便后续的讨论，我们将新旧策略在同一状态下选择同一动作的概率比值记为 $r_{t}(\theta)$。
+$$
+r_{t}(\theta)=\dfrac{\pi_{\theta}(a_{t}\mid s_{t})}{\pi_{\theta_{\text{old}}}(a_{t}\mid s_{t})}
+$$
 
 ### 重要性采样的局限
 
