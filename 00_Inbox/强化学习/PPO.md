@@ -537,9 +537,101 @@ $$
 
 #### 对重要性权重进行裁剪
 
-回顾重要性权重的 $w_{t}(\theta)$ 的定义 $\ref{eq:4}$，当新旧策略完全相同时，有 $w_{t}(\theta)=1$。随着动作选择概率的变化，$w_{t}(\theta)$ 也会逐渐偏离 $1$。
+回顾重要性权重的 $w_{t}(\theta)$ 的定义 $\ref{eq:4}$，当新旧策略完全相同时，有 $w_{t}(\theta)=1$。随着动作选择概率的变化，$w_{t}(\theta)$ 也会逐渐偏离 $1$。既然我们希望限制新旧策略之间的变化，那么一个直接的想法就是，**当动作选择概率的变化已经达到一定程度时，不再通过继续改变该动作的概率来提高代理目标**。
 
-既然我们希望限制新旧策略之间的变化，那么一个直接的想法就是，**当动作选择概率的变化已经达到一定程度时，
+为此，我们引入一个超参数 $\epsilon$，对重要性权重进行**裁剪** (Clipping)，将其限制在 $[1-\epsilon,1+\epsilon]$ 的范围内。
+$$
+\operatorname{clip}(w_{t}(\theta),1-\epsilon,1+\epsilon)=\begin{cases}
+1-\epsilon, & w_{t}(\theta)<1-\epsilon \\
+w_{t}(\theta), & 1-\epsilon \leqslant w_{t}(\theta) \leqslant 1+\epsilon \\
+1+\epsilon, & w_{t}(\theta)>1+\epsilon
+\end{cases}
+$$
+将裁剪后的重要性权重代入原来的代理目标，可以得到
+$$
+L_{t}^{\text{clip}}(\theta)=\operatorname{clip}(w_{t}(\theta),1-\epsilon,1+\epsilon)\hat{A}_{t}\tag{12}
+$$
+此时，一旦重要性权重超出了裁剪区间，裁剪后的权重就会保持不变，继续沿着相同方向调整动作概率也无法进一步提高这一项的目标值。
+
+> [!tip] 裁剪的是相对变化幅度
+> 由于重要性权重描述的是新旧策略选择同一动作的概率比值，因此裁剪区间 $[1-\epsilon,1+\epsilon]$ 对应的动作概率相对于旧策略的变化幅度。
+>
+> 例如，当 $\epsilon=0.2$ 时，裁剪区间对应于旧策略动作概率的 80% 到 120%。这里限制的是目标函数中使用的概率比值，并没有直接限制策略网络输出的动作概率。
+
+#### 为什么仅仅进行裁剪还不够？
+
+上述方法看起来已经实现了我们的目标。回顾我们引入裁剪的目标，当一个动作的选择概率已经按照优势函数所指示的方向发生了足够大的变化时，我们希望停止鼓励这一变化。
+
+现在，假设某个动作的优势估计 $\hat{A}_{t}>0$，这意味着我们希望提高该动作的选择概率。让我们分别考察裁剪区间 $[1-\epsilon,1+\epsilon]$ 的两个边界。
+- **上界裁剪**。当 $w_{t}(\theta)>1+\epsilon$ 时，该动作的选择概率已经提高了足够多。此时，停止鼓励它继续增大，符合我们引入裁剪操作的目的。
+- **下界裁剪**。当 $w_{t}(\theta)<1-\epsilon$ 时，该动作的选择概率已经低于原来的水平。此时，我们仍然希望提高它的选择概率，然而，由于裁剪后的目标函数已经变为常量，该样本所提供的梯度也变为了 $0$。
+
+这意味着，对于一个本应该提高选择概率的动作，当其选择概率反而大幅下降时，我们却失去了纠正这一变化的梯度。
+
+> [!note] 为什么动作的选择概率会朝着优势相反的方向变化？
+> 在实际训练中，不同状态的动作概率通常由同一个策略网络计算，而每次参数更新使用的是一批样本共同计算得到的梯度。
+>
+> 因此，虽然某个样本提供的梯度倾向于提高对应动作的选择概率，但其他样本提供的梯度仍然可能使该动作的选择概率下降。我们无法保证每次参数更新都能够同时提高所有样本的目标值。
+
+因此，对于优势为正的动作，我们实际上只需要保留上界裁剪。同理，对于优势为负的动作，我们只需要保留下降裁剪。
+
+> [!summary] 单侧裁剪
+> - 当 $\hat{A}_{t}>0$ 时，我们希望提高动作的选择概率，因此只需要限制概率的过度增大。
+> - 当 $\hat{A}_{t}<0$ 时，我们希望降低动作的选择概率，因此只需要限制概率的过度减小。
+> 
+> 当动作概率朝着与优势所指示方向的相反方向变化时，应当保留原有的梯度。
+
+#### PPO-Clip 的优化目标
+
+根据上述分析，我们可以直接写出期望得到的裁剪代理目标。
+$$
+L_{t}^{\text{Clip}}(\theta)=\begin{cases}
+\min(w_{t}(\theta),1+\epsilon)\hat{A}_{t}, & \hat{A}_{t}\geqslant 0 \\
+\max(w_{t}(\theta),1-\epsilon)\hat{A}_{t}, & \hat{A}_{t}< 0
+\end{cases}\tag{13}
+$$
+观察式 $\ref{eq:13}$ 可以发现，虽然我们根据优势的正负分别采用了 min 和 max 操作，但是由于负数相乘不会改变不等号的方向，当我们将 $\hat{A}_{t}$ 移入两个函数的内部时，就可以统一使用 min 操作。
+$$
+L_{t}^{\text{Clip}}(\theta)=\begin{cases}
+\min\left( w_{t}(\theta)\hat{A}_{t},(1+\epsilon)\hat{A}_{t} \right) , & \hat{A}_{t}\geqslant 0 \\
+\min\left( w_{t}(\theta)\hat{A}_{t},(1-\epsilon)\hat{A}_{t} \right) , & \hat{A}_{t}< 0
+\end{cases}
+$$
+这也使得我们可以从另一个角度理解裁剪操作。无论优势估计的符合如何，我们实际上都在为单个样本能够贡献的代理目标值设置一个上限。
+
+回顾式 $\ref{eq:11}$ 和 $\ref{eq:12}$ 中裁剪后的两个代理目标，恰好可以通过取二者的较小值来实现这一操作。
+$$
+L_{t}^{\text{Clip}}(\theta)=\min\left( L_{t}^{\text{CPI}}(\theta),L_{t}^{\text{Clip}}(\theta) \right) 
+$$
+
+> [!note]- 为什么取较小值就能够实现单侧裁剪？
+> 当 $\hat{A}_{t}\geqslant 0$ 时，有
+> $$
+> \begin{align}
+> &\min\left( w_{t}(\theta)\hat{A}_{t},\operatorname{clip}(w_{t}(\theta),1-\epsilon,1+\epsilon)\hat{A}_{t} \right)  \\
+> =&\min\left( w_{t}(\theta),\operatorname{clip}(w_{t}(\theta),1-\epsilon,1+\epsilon) \right)\hat{A}_{t}  \\
+> =&\min(w_{t}(\theta),1+\epsilon) \hat{A}_{t}
+> \end{align}
+> $$
+> 当 $\hat{A}_{t}<0$ 时，由于提取负数需要改变大小关系，因此有
+> $$
+> \begin{align}
+> &\min\left( w_{t}(\theta)\hat{A}_{t},\operatorname{clip}(w_{t}(\theta),1-\epsilon,1+\epsilon)\hat{A}_{t} \right)  \\
+> =&\max(w_{t}(\theta),\operatorname{clip}(w_{t}(\theta),1-\epsilon,1+\epsilon))\hat{A}_{t} \\
+> =&\max(w_{t}(\theta),1-\epsilon)\hat{A}_{t}
+> \end{align}
+> $$
+> 两种情况均与式 $\ref{eq:13}$ 一致。
+
+至此，我们就得到了 PPO 原论文中提出的**裁剪代理目标** (Clipped Surrogate Objective)。
+
+> [!definition|Definition] 裁剪代理目标
+> $$
+> L^{\text{Clip}}(\theta)=\hat{\mathbb{E}}_{t}\left[ \min\left( w_{t}(\theta)\hat{A}_{t},\operatorname{clip}(w_{t}(\theta),1-\epsilon,1+\epsilon)\hat{A}_{t} \right)  \right] \tag{14}
+> $$
+> 其中，$\epsilon$ 是控制裁剪范围的超参数，$\hat{\mathbb{E}}_{t}$ 表示对采样得到的时间步取经验平均。
+
+与原来的代理目标相比，PPO-Clip 保留了利用重要性权重对动作选择分布进行修正的方式，同时通过裁剪操作削弱了持续推动策略偏离就策略的优化激励。
 
 ### 裁剪代理目标的直观理解
 
