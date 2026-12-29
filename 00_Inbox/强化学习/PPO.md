@@ -8,7 +8,7 @@ aliases:
 
 # 近端策略优化
 
-**近端策略优化** (Proximal Policy Optimization, PPO) 是 Schulman 等人于 2017 年提出的一类策略梯度算法，也是大语言模型对齐中常用的强化学习方法。在 InstructGPT 的 [[00_Inbox/AgenticRL/RLHF|人类反馈强化学习]] (RLHF) 阶段，OpenAI 首先利用人类对不同回答的偏好训练奖励模型，再根据奖励模型的评分，利用 PPO 调整语言模型的生成策略。
+**近端策略优化** (Proximal Policy Optimization, [PPO](https://arxiv.org/abs/1707.06347)[^1]) 是 Schulman 等人于 2017 年提出的一类策略梯度算法，也是大语言模型对齐中常用的强化学习方法。在 InstructGPT 的 [[00_Inbox/AgenticRL/RLHF|人类反馈强化学习]] (RLHF) 阶段，OpenAI 首先利用人类对不同回答的偏好训练奖励模型，再根据奖励模型的评分，利用 PPO 调整语言模型的生成策略。
 
 在 [[00_Inbox/强化学习/REINFORCE算法|REINFORCE]] 等策略梯度算法中，智能体利用当前策略与环境交互，根据采样得到的轨迹估计期望回报关于策略参数的梯度，再沿着梯度方向更新参数。由于梯度只反映了期望回报在当前参数附近的变化，即使梯度估计完全准确，一次过大的更新也可能使期望回报下降。那么，**知道了策略更新的方向，我们应该沿着这个方向走多远？**
 
@@ -31,7 +31,7 @@ $$
 
 ### 采样分布的变化
 
-回顾之前 [[00_Inbox/强化学习/REINFORCE算法#从策略梯度到损失函数|REINFORCE 损失函数的构造过程]]，我们构造了上述损失函数的目的是利用自动微分机制计算策略梯度。而在推导策略梯度的采样估计时，有一个重要的前提，即**用于估计策略梯度的轨迹应当由当前策略采样得到。**
+回顾之前 [[00_Inbox/强化学习/REINFORCE算法#从策略梯度到损失函数|REINFORCE 损失函数的构造过程]]，我们构造上述损失函数的目的是利用自动微分机制计算策略梯度。这一估计有一个重要的前提，即**用于估计梯度的轨迹应当由当前策略采样得到。**
 
 假设我们使用策略 $\pi_{\theta_{\text{old}}}$ 采集了一批轨迹，并尝试利用这批轨迹进行多次策略更新。
 - 第一次更新时，当前策略就是采样策略，满足策略梯度估计的要求。
@@ -66,7 +66,7 @@ $$
 \begin{align}
 \mathbb{E}_{x\sim p}[f(x)]&=\int p(x)f(x)\text{d}x \\
 &=\int q(x)\dfrac{p(x)}{q(x)}f(x)\text{d}x \\
-&=\mathbb{E}_{x\sim q}\left[ \dfrac{p(x)}{q(x)}f(x) \right] 
+&=\mathbb{E}_{x\sim q}\left[ \dfrac{p(x)}{q(x)}f(x) \right]
 \end{align}\tag{1}
 $$
 经过这样的变换，我们就将一个在分布 $p(x)$ 下的期望，转化为了一个在分布 $q(x)$ 下的期望。因此，只需要对从 $q(x)$ 中采样得到的每一个样本赋予相应的权重，就可以利用这些样本估计原本的期望。
@@ -84,7 +84,7 @@ $$
 
 通过这样的方式，我们就能够修正采样分布与目标分布之间的差异。
 
-> [!note]- 重要性采样成立条件
+> [!note]- 重要性采样的成立条件
 > 在上述推导中，我们引入了 $\dfrac{p(x)}{q(x)}$，因此需要保证对于所有满足 $p(x)>0$ 的位置，都有 $q(x)>0$，即
 > $$
 > \operatorname{supp}(p)\subseteq \operatorname{supp}(q)
@@ -95,11 +95,11 @@ $$
 
 现在，让我们回到策略梯度的估计问题。
 
-之前我们已经知道，直接利用旧策略采样得到的轨迹估计新策略的梯度会产生偏差。而有了重要性采样之后，我们就可以将新策略对应的轨迹分布 $p_{\theta}(\tau)$ 作为目标分布，将旧策略对应的轨迹分布 $p_{\theta_{\text{old}}}(\tau)$ 作为采样分布。
+之前我们已经知道，直接利用旧策略采样得到的轨迹估计新策略的梯度通常会产生偏差。而有了重要性采样之后，我们就可以将新策略对应的轨迹分布 $p_{\theta}(\tau)$ 作为目标分布，将旧策略对应的轨迹分布 $p_{\theta_{\text{old}}}(\tau)$ 作为采样分布。
 
 > [!tip] 重要性采样使得我们可以基于一个分布估计另一个分布的期望。
 
-根据式 $\ref{eq:1}$，可以得到
+沿用 [[00_Inbox/强化学习/REINFORCE算法#利用采样轨迹估计策略梯度|REINFORCE 算法]] 中的记号，用 $g_{\theta}(\tau)$ 表示单条轨迹对应的策略梯度估计。根据式 $\ref{eq:1}$，可以得到
 $$
 \begin{align}
 \nabla_{\theta}J(\theta)&=\mathbb{E}_{\tau \sim p_{\theta}}[g_{\theta}(\tau)] \\
@@ -141,7 +141,7 @@ $$
 $$
 \nabla_{\theta}J(\theta)=\mathbb{E}_{\tau \sim p_{\theta_{\text{old}}}}\left[ \left( \prod\limits_{t=0}^{T-1} w_{t}(\theta) \right) g_{\theta}(\tau) \right] \tag{5}
 $$
-至此，我们已经从数学上解决了新旧策略采样分布不一致的问题。在满足重要性采样成立条件的情况下，即使使用旧策略采样得到的轨迹，我们仍然能够构造出新策略梯度的无偏估计。
+至此，我们已经从数学上解决了新旧策略采样分布不一致的问题。当重要性采样的成立条件得到满足时，即使使用旧策略采样得到的轨迹，我们仍然能够构造出新策略梯度的无偏估计。
 
 ### 重要性采样的局限
 
@@ -175,11 +175,11 @@ $$
 
 ## 策略优化的代理目标
 
-在上一节中，我们尝试利用重要性采样，直接估计新策略的梯度。。然而，为了准确地修正整条轨迹的采样分布，我们不得不计算所有时间步的重要性权重的乘积，由此带来了较大的估计方差。
+在上一节中，我们尝试利用重要性采样，直接估计新策略的梯度。然而，为了准确地修正整条轨迹的采样分布，我们不得不计算所有时间步的重要性权重的乘积，由此带来了较大的估计方差。
 
 那么，为了改进当前策略，我们是否一定要准确地估计新策略的梯度？
 
-让我们回到最初的 [[00_Inbox/强化学习/REINFORCE算法#策略优化的目标|策略优化问题]]。我们希望通过调整策略参数 $\theta$，使智能体获得更高的期望累计回报。假设当前策略为 $\pi_{\theta_{\text{old}}}$，那么对于一个新的候选策略 $\pi_{\theta}$，我们真正关心的是**新策略相对于旧策略能够带来多大的性能提升**，即
+让我们回到最初的 [[00_Inbox/强化学习/REINFORCE算法#策略优化的目标|策略优化问题]]。我们希望通过调整策略参数 $\theta$，使智能体获得更高的期望累积回报。假设当前策略为 $\pi_{\theta_{\text{old}}}$，那么对于一个新的候选策略 $\pi_{\theta}$，我们真正关心的是**新策略相对于旧策略能够带来多大的性能提升**，即
 $$
 J(\theta)-J(\theta_{\text{old}})
 $$
@@ -204,7 +204,7 @@ $$
 事实上，这正是**性能差异引理** (Performance Difference Lemma) 所描述的内容。
 
 > [!definition|Lemma] 性能差异引理
-> 对于具有相同初始状态分布的两个策略 $\pi_{\theta_{\text{old}}}$ 和 $\pi_{\theta}$，它们之间的期望累计回报之差可以表示为
+> 对于具有相同初始状态分布的两个策略 $\pi_{\theta_{\text{old}}}$ 和 $\pi_{\theta}$，它们之间的期望累积回报之差可以表示为
 > $$
 > J(\theta)-J(\theta_{\text{old}})=\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}\gamma^{t}A^{\pi_{\theta_{\text{old}}}}(s_{t},a_{t}) \right] \tag{6}
 > $$
@@ -213,13 +213,13 @@ $$
 > [!tip]- 为什么可以将每一步的优势直接累加？
 > 假设我们希望将旧策略逐步替换为新策略。
 >
-> 最初，智能体始终按照就策略行动。随后，我们依次将第一个动作、第二个动作、第三个动作的决策方式替换为新策略，直到整条轨迹都按照新策略生成。
+> 最初，智能体始终按照旧策略行动。随后，我们依次将第一个动作、第二个动作、第三个动作的决策方式替换为新策略，直到整条轨迹都按照新策略生成。
 >
-> 考虑其中的第 $t$ 步替换。在替换之前，前 $t$ 步决策已经由新策略完成，而从当前状态开始，智能体仍然按照旧策略行动。
+> 考虑时刻 $t$ 的决策。此时，前 $t$ 步决策已经由新策略完成，而从当前状态开始，智能体仍然按照旧策略行动。
 >
-> 此时，如果只将当前这一步的决策替换为新策略，之后依然按照旧策略行动，那么这一步替换所带来的期望回报，恰好可以利用旧策略的优势函数进行评价。
+> 此时，如果只将当前这一步的决策替换为新策略，之后依然按照旧策略行动，那么这一步替换所带来的期望回报变化，恰好可以利用旧策略的优势函数进行评价。
 >
-> 由于每次替换都建立在前一次替换的基础上，将这些变化折扣累加，就得到了从旧策略逐渐替换为新策略所带来的权重性能变化。
+> 由于每次替换都建立在前一次替换的基础上，将这些变化折扣累加，就得到了从旧策略逐渐替换为新策略所带来的整体性能变化。
 >
 > 这也解释了为什么性能差异引理中的**状态与动作由新策略产生，而优势函数由旧策略决定**。
 
@@ -228,9 +228,9 @@ $$
 > $$
 > A^{\pi_{\text{old}}}(s,a)=Q^{\pi_{\text{old}}}(s,a)-V^{\pi_{\text{old}}}(s)
 > $$
-> 当旧策略确定之后，它所对应的优势函数也就随之确定了。对于任意给定的状态 - 动作对 $(s,a)$，我们都可以讨论它在旧策略下的优势，**无论这个动作实际上是由哪个策略选择的**。
+> 当旧策略确定之后，它所对应的优势函数也就随之确定了。对于任意给定的状态–动作对 $(s,a)$，我们都可以讨论它在旧策略下的优势，**无论这个动作实际上是由哪个策略选择的**。
 >
-> 因此，在性能差异引理中，我们可以先利用新策略生成一条轨迹，再将其中每个状态 - 动作对 $(s_{t},a_{t})$ 代入旧策略的优势函数进行评价。
+> 因此，在性能差异引理中，我们可以先利用新策略生成一条轨迹，再将其中每个状态–动作对 $(s_{t},a_{t})$ 代入旧策略的优势函数进行评价。
 >
 > 这一过程相当于在每个时间步都询问一个问题：*在当前状态下，如果执行新策略选择的这个动作，随后继续按照旧策略行动，相比于直接按照旧策略行动，预期回报会变化多少？*
 >
@@ -249,9 +249,9 @@ $$
 > 注意，在给定状态 $s_{t}$ 和动作 $a_{t}$ 的情况下，即时奖励与下一状态的分布由环境决定，与该动作是由哪个策略选择的无关。因此，我们可以沿着新策略产生的轨迹，对上述优势函数进行折扣累加并取期望。
 > $$
 > \begin{align}
-> &\mathbb{E}_{\tau \sim \pi}\left[ \sum_{t=0}^{T-1}\gamma^{t}A^{\pi_{\text{old}}}(s_{t},a_{t}) \right]  \\
-> =&\mathbb{E}_{\tau \sim \pi}\left[ \sum_{t=0}^{T-1}\gamma^{t}(r_{t}+\gamma V^{\pi_{\text{old}}}(s_{t+1})-V^{\pi_{\text{old}}}(s_{t})) \right]  \\
-> =&\mathbb{E}_{\tau \sim \pi}\left[ \sum_{t=0}^{T-1}\gamma^{t}r_{t}+\gamma^{T}V^{\pi_{\text{old}}}(s_{T})-V^{\pi_{\text{old}}}(s_{0}) \right] 
+> &\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}\gamma^{t}A^{\pi_{\text{old}}}(s_{t},a_{t}) \right]  \\
+> =&\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}\gamma^{t}(r_{t}+\gamma V^{\pi_{\text{old}}}(s_{t+1})-V^{\pi_{\text{old}}}(s_{t})) \right]  \\
+> =&\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}\gamma^{t}r_{t}+\gamma^{T}V^{\pi_{\text{old}}}(s_{T})-V^{\pi_{\text{old}}}(s_{0}) \right]
 > \end{align}
 > $$
 > 这里利用了之前在 [[00_Inbox/强化学习/GAE#多步优势估计|多步优势估计]] 中讨论过的性质，相邻时间步的状态价值项可以相互抵消。
@@ -259,7 +259,7 @@ $$
 > 对于一条完整的轨迹，终止状态的价值 $V^{\pi_{\text{old}}}(s_{T})=0$。此外，由于新旧策略具有相同的初始状态分布，因此
 > $$
 > \begin{align}
-> \mathbb{E}_{\tau \sim \pi}\left[ \sum_{t=0}^{T-1}\gamma^{t}r_{t} \right] &=J(\theta) \\
+> \mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}\gamma^{t}r_{t} \right] &=J(\theta) \\
 > \mathbb{E}_{s_{0}\sim \rho_{0}}[V^{\pi_{\text{old}}}(s_{0})]&=J(\theta_{\text{old}})
 > \end{align}
 > $$
@@ -268,11 +268,11 @@ $$
 > [!note]- 如何利用旧策略的价值网络进行估计？
 > 假设我们已经拥有旧策略对应的价值网络 $V_{\omega}(s)\approx V^{\pi_{\text{old}}}(s)$。
 >
-> 在利用新策略与环境交互得到一次状态转移 $(s_{t},a_{t},r_{t},s_{t+1})$ 之后，我们可以沿用之前 [[00_Inbox/强化学习/Actor-Critic算法|Actor-Critic算法]] 中的时序差分方法估计旧策略的优势。
+> 在利用新策略与环境交互得到一次状态转移 $(s_{t},a_{t},r_{t},s_{t+1})$ 之后，我们可以沿用之前 [[00_Inbox/强化学习/Actor-Critic算法|Actor-Critic 算法]] 中的时序差分方法估计旧策略的优势。
 > $$
 > \hat{A}_{t}=r_{t}+\gamma V_{\omega}(s_{t+1})-V_{\omega}(s_{t})
 > $$
-> 其中，即时奖励 $r_{t}$ 和状态转移 $s_{t}	o s_{t+1}$ 来自新策略与环境的实际交互，而执行当前动作之后的剩余回报由旧策略的价值网络 $V_{\omega}(\cdot)$ 进行估计。
+> 其中，即时奖励 $r_{t}$ 和状态转移 $s_{t}\to s_{t+1}$ 来自新策略与环境的实际交互，而执行当前动作之后的剩余回报由旧策略的价值网络 $V_{\omega}(\cdot)$ 进行估计。
 >
 > 由于给定状态和动作之后，环境的奖励和状态转移分布与策略无关，因此当价值网络准确时，仍然有
 > $$
@@ -282,7 +282,7 @@ $$
 
 性能差异引理为我们提供了一个非常有价值的结论。**即使我们不知道新策略的价值函数，只要掌握了旧策略的优势函数，就能够通过新策略的决策行为评价策略的改进程度。**
 
-而在之前的 Actor-Critic 算法和 GAE 中，我们已经学习了如何利用旧策略采集的轨迹，估计其中每个状态 - 动作对所对应的优势。如果能够直接利用这些已有的优势估计，我们就可以在不重新与环境交互的情况下评价策略。
+而在之前的 Actor-Critic 算法和 GAE 中，我们已经学习了如何利用旧策略采集的轨迹，估计其中每个状态–动作对所对应的优势。如果能够直接利用这些已有的优势估计，我们就可以在不重新与环境交互的情况下评价策略。
 
 不过，观察式 $\ref{eq:6}$ 可以发现，我们仍然面临一个问题：
 - **优势函数** $A^{\pi_{\theta_{\text{old}}}}(s_{t},a_{t})$ 由旧策略决定。
@@ -296,7 +296,7 @@ $$
 
 因此，我们可以将问题进一步简化，分别考虑每个时间步上 $(s_{t},a_{t})$ 的联合概率分布。根据条件概率的定义，有
 $$
-P^{\pi}(s_{t},a_{t})=P_{t}^{\pi}(s_{t})\pi(a_{t}\mid s_{t})
+P_{t}^{\pi}(s_{t},a_{t})=P_{t}^{\pi}(s_{t})\pi(a_{t}\mid s_{t})
 $$
 这样做的好处在于，我们可以将新策略对采样分布的影响分为两个部分，并分别进行处理：
 - 动作选择分布。给定状态 $s_{t}$ 后，将其输入策略网络，就可以直接得到智能体选择各个动作的概率。
@@ -306,7 +306,7 @@ $$
 $$
 \begin{align}
 J(\theta)-J(\theta_{\text{old}})&=\mathbb{E}_{\tau \sim p_{\theta}}\left[ \sum_{t=0}^{T-1}\gamma^{t}A^{\pi_{\text{old}}}(s_{t},a_{t}) \right]  \\
-&=\sum_{t=0}^{T-1}\gamma^{t}\mathbb{E}_{s_{t}\sim P_{t}^{\pi}}\left[ \mathbb{E}_{a_{t}\sim \pi(\cdot\mid s_{t})}\left[ A^{\pi_{\text{old}}} (s_{t},a_{t})\right]  \right] 
+&=\sum_{t=0}^{T-1}\gamma^{t}\mathbb{E}_{s_{t}\sim P_{t}^{\pi}}\left[ \mathbb{E}_{a_{t}\sim \pi(\cdot\mid s_{t})}\left[ A^{\pi_{\text{old}}} (s_{t},a_{t})\right]  \right]
 \end{align}\tag{7}
 $$
 
@@ -323,7 +323,7 @@ $$
 $$
 \begin{align}
 &\mathbb{E}_{a_{t}\sim \pi(\cdot\mid s_{t})}[A^{\pi_{\text{old}}}(s_{t},a_{t})] \\
-=&\mathbb{E}_{a_{t}\sim \pi_{\text{old}}(\cdot\mid s_{t})}\left[ \dfrac{\pi_{\theta}(a_{t}\mid s_{t})}{\pi_{\theta_{\text{old}}}(a_{t}\mid s_{t})}A^{\pi_{\text{old}}}(s_{t},a_{t}) \right] 
+=&\mathbb{E}_{a_{t}\sim \pi_{\text{old}}(\cdot\mid s_{t})}\left[ \dfrac{\pi_{\theta}(a_{t}\mid s_{t})}{\pi_{\theta_{\text{old}}}(a_{t}\mid s_{t})}A^{\pi_{\text{old}}}(s_{t},a_{t}) \right]
 \end{align}
 $$
 将其代入式 $\ref{eq:7}$ 得到
@@ -335,7 +335,7 @@ $$
 $$
 此时，我们已经可以直接利用旧策略采样得到的动作进行估计，而且每个时间步只需要计算当前动作对应的重要性权重 $w_{t}(\theta)$。
 
-不过观察式 $\ref{eq:8}$ 可以发现，外层期望仍然依赖于新策略的状态访问分布 $P^{\pi}_{t}$。
+不过，观察式 $\ref{eq:8}$ 可以发现，外层期望仍然依赖于新策略的状态访问分布 $P^{\pi}_{t}$。
 
 > [!tip] 为什么单步重要性采样只能修正动作选择分布？
 > 假设我们已经利用旧策略采集了一批轨迹。对于其中的每一个状态，我们都可以根据新旧策略的动作概率比值，调整不同动作在期望估计中的权重。
@@ -380,7 +380,7 @@ $$
 > $$
 > L^{\text{CPI}}(\theta_{\text{old}})=0=J(\theta_{\text{old}})-J(\theta_{\text{old}})
 > $$
-> 这意味着，在旧策略参数处，代理目标与真实策略的性能差异具有相同的函数值。
+> 这意味着，在旧策略参数处，代理目标与真实的策略性能差异具有相同的函数值。
 >
 > 接下来，我们进一步考察代理目标的梯度。由于采样轨迹和优势函数均由旧策略决定，整个代理目标中只有重要性权重 $w_{t}(\theta)$ 与待优化的参数 $\theta$ 有关。
 >
@@ -420,7 +420,7 @@ $$
 > 在整个推导过程中，我们对新旧策略之间的两种分布差异进行了不同的处理。
 > - **动作选择分布**：利用单步重要性权重 $w_{t}(\theta)$ 对动作选择分布进行修正。
 > - **状态访问分布**：假设新旧策略足够接近，直接利用旧策略的状态访问分布进行近似。
-> 
+>
 > 其中，只有第二步引入了分布近似，第一步在满足重要性采样条件时是严格成立的数学变换。
 
 现在，我们终于可以回答上一节提出的问题。通过引入代理目标，我们只需要计算单个时间步的动作概率比值，就能利用已有的采样数据改进策略，避免了整条轨迹的重要性权重连乘所带来的高方差问题。
@@ -449,7 +449,7 @@ $$
 
 而回顾之前对状态访问分布所做的近似，其成立的依据恰恰是新旧策略在各个状态下选择动作的概率足够接近。
 
-因此，我们可以**直接衡量新旧策略在相同状态产生的动作概率分布之间的差异。**
+因此，我们可以**直接衡量新旧策略在相同状态下产生的动作概率分布之间的差异。**
 
 对于两个概率分布，常用的一种衡量方式是 **KL 散度** (Kullback-Leibler Divergence)。给定状态 $s_{t}$，新旧策略之间的 KL 散度为
 $$
@@ -483,7 +483,7 @@ $$
 
 既然我们可以利用 KL 散度衡量新旧策略之间的差异，那么一种直接的做法就是为这个差异设置一个上限，在允许的策略变化范围内，寻找能够使得代理目标最大化的策略。
 
-这就是**信赖域策略优化** (Trust Region Policy Optimization, TRPO) 的基本思想。
+这就是**信赖域策略优化** (Trust Region Policy Optimization, [TRPO](https://proceedings.mlr.press/v37/schulman15.html)[^2]) 的基本思想。
 
 > [!info]- 信赖域策略优化 (Trust Region Policy Optimization, TRPO)
 > TRPO 是 Schulman 等人于 2015 年提出的一种策略优化算法。其核心思想是，将策略的优化范围限制在旧策略附近的一个区域内，使得代理目标能够较好地近似真实的策略性能变化。这个区域称为**信赖域** (Trust Region)。
@@ -492,7 +492,7 @@ $$
 > $$
 > \begin{aligned}
 > \underset{\theta}{\operatorname{maximize}}\quad
-> & L^{\mathrm{CPI}}(\theta) \\
+> & \hat{\mathbb{E}}_t\left[w_t(\theta)\hat{A}_t\right] \\
 > \text{subject to}\quad
 > & \hat{\mathbb{E}}_t\left[
 > D_{\mathrm{KL}}\left(
@@ -501,20 +501,20 @@ $$
 > \right)\right]\leq\delta
 > \end{aligned}
 > $$
-> 其中，$\delta$ 是控制信赖域大小的超参数，$\hat{\mathbb{E}}_{t}$ 表示对旧策略采样得到的状态取经验平均。
+> 其中，$\delta$ 是控制信赖域大小的超参数，$\hat{\mathbb{E}}_{t}$ 表示对旧策略采样得到的时间步取经验平均。这里沿用 PPO 原论文的经验目标写法，对各时间步等权平均，不额外乘以式 $\ref{eq:9}$ 中的 $\gamma^t$。
 >
 > 这一优化问题同时考虑了两个目标。
 > - **提高策略性能**。通过最大化代理目标，寻找能够获得更高期望回报的策略。
 > - **限制策略变化**。通过约束新旧策略之间的平均 KL 散度，避免新策略过于偏离旧策略。
-> 
+>
 > 为了近似求解这个带约束的优化问题，TRPO 在旧策略参数处对代理目标进行一阶泰勒展开，对 KL 散度进行二阶泰勒展开，随后利用共轭梯度法求解更新方向，并通过线搜索确定满足约束且能够提高代理目标的更新步长。
 
 > [!info]- 关于 TRPO 的进一步学习
 > TRPO 还涉及两个值得进一步讨论的问题。
 > - 如何从理论上建立代理目标、策略之间的差异与真实策略性能之间的联系？
 > - 如何利用自然策略梯度、Fisher 信息矩阵与共轭梯度法，高效求解带约束的策略优化问题？
-> 
-> 由于这些方法主要是 TRPO 本身构造带来的优化问题，这里不再展开。相关内容可以进一步参考原论文 [Trust Region Policy Optimization](https://arxiv.org/abs/1502.05477)。
+>
+> 这两个问题涉及 TRPO 的理论依据与求解方法，这里不再展开。相关内容可以进一步参考原论文 [Trust Region Policy Optimization](https://arxiv.org/abs/1502.05477)。
 
 TRPO 为我们提供了一种非常自然的策略优化思路，但是显式引入 KL 散度约束也增加了优化问题的求解难度。相比于之前可以直接利用梯度下降和自动微分机制实现的策略梯度算法，TRPO 需要额外处理二阶导数相关的计算以及带约束优化问题。
 
@@ -528,7 +528,7 @@ TRPO 为我们提供了一种非常自然的策略优化思路，但是显式引
 
 在 PPO 的原论文中，作者提出了两种解决思路。
 - PPO-Penalty。将新旧策略之间的 KL 散度作为惩罚项加入代理目标，使得过大的策略变化会带来额外的惩罚。
-- PPO-Clip。直接修改代理目标的形式，使得策略在发生一定程度的变化之后，继续沿用相同方向的更新所能得到的收益受到限制。
+- PPO-Clip。直接修改代理目标的形式，使得策略在发生一定程度的变化之后，继续沿相同方向更新所能得到的收益受到限制。
 
 通过这两种方式，我们都可以将原本带有显式约束的优化问题转化为无约束优化问题，从而直接利用梯度下降与自动微分机制完成训练。
 
@@ -537,7 +537,7 @@ TRPO 为我们提供了一种非常自然的策略优化思路，但是显式引
 >
 > 类似地，我们也可以将新旧策略之间的平均 KL 散度作为惩罚项，得到
 > $$
-> L^{\text{KL-penalty}}(\theta)=L^{\text{CPI}}(\theta)-\beta \hat{\mathbb{E}}_{t}[D_{\text{KL}}(\pi_{\text{old}}(\cdot\mid s_{t})\Vert \pi_{\theta}(\cdot\mid s_{t}))]
+> L^{\text{KL-penalty}}(\theta)=\hat{\mathbb{E}}_{t}\left[w_t(\theta)\hat A_t-\beta D_{\text{KL}}(\pi_{\text{old}}(\cdot\mid s_{t})\Vert \pi_{\theta}(\cdot\mid s_{t}))\right]
 > $$
 > 其中，$\beta$ 用于控制 KL 散度的惩罚强度。随着新策略逐渐偏离旧策略，KL 散度所带来的惩罚也会相应增大，从而抑制过大的策略更新。
 
@@ -561,7 +561,7 @@ $$
 
 #### 对重要性权重进行裁剪
 
-回顾重要性权重 $w_{t}(\theta)$ 的定义 $\ref{eq:4}$，当新旧策略完全相同时，有 $w_{t}(\theta)=1$。随着动作选择概率的变化，$w_{t}(\theta)$ 也会逐渐偏离 $1$。既然我们希望限制新旧策略之间的变化，那么一个直接的想法就是，**当动作选择概率的变化已经达到一定程度时，不再通过继续改变该动作的概率来提高代理目标**。
+回顾式 $\ref{eq:4}$ 中重要性权重 $w_{t}(\theta)$ 的定义，当新旧策略完全相同时，有 $w_{t}(\theta)=1$。随着动作选择概率的变化，$w_{t}(\theta)$ 也会逐渐偏离 $1$。既然我们希望限制新旧策略之间的变化，那么一个直接的想法就是，**当动作选择概率的变化已经达到一定程度时，不再通过继续改变该动作的概率来提高代理目标**。
 
 为此，我们引入一个超参数 $\epsilon$，对重要性权重进行**裁剪** (Clipping)，将其限制在 $[1-\epsilon,1+\epsilon]$ 的范围内。
 $$
@@ -573,7 +573,7 @@ w_{t}(\theta), & 1-\epsilon \leqslant w_{t}(\theta) \leqslant 1+\epsilon \\
 $$
 将裁剪后的重要性权重代入原来的代理目标，可以得到
 $$
-L_{t}^{\text{clip}}(\theta)=\operatorname{clip}(w_{t}(\theta),1-\epsilon,1+\epsilon)\hat{A}_{t}\tag{12}
+L_{t}^{\text{double}}(\theta)=\operatorname{clip}(w_{t}(\theta),1-\epsilon,1+\epsilon)\hat{A}_{t}\tag{12}
 $$
 此时，一旦重要性权重超出了裁剪区间，裁剪后的权重就会保持不变，继续沿着相同方向调整动作概率也无法进一步提高这一项的目标值。
 
@@ -592,7 +592,7 @@ $$
 
 这意味着，对于一个本应该提高选择概率的动作，当其选择概率反而大幅下降时，我们却失去了纠正这一变化的梯度。
 
-> [!note] 为什么动作的选择概率会朝着优势相反的方向变化？
+> [!note] 为什么动作概率的变化方向可能与优势所指示的方向相反？
 > 在实际训练中，不同状态的动作概率通常由同一个策略网络计算，而每次参数更新使用的是一批样本共同计算得到的梯度。
 >
 > 因此，虽然某个样本提供的梯度倾向于提高对应动作的选择概率，但其他样本提供的梯度仍然可能使该动作的选择概率下降。我们无法保证每次参数更新都能够同时提高所有样本的目标值。
@@ -602,7 +602,7 @@ $$
 > [!summary] 单侧裁剪
 > - 当 $\hat{A}_{t}>0$ 时，我们希望提高动作的选择概率，因此只需要限制概率的过度增大。
 > - 当 $\hat{A}_{t}<0$ 时，我们希望降低动作的选择概率，因此只需要限制概率的过度减小。
-> 
+>
 > 当动作概率朝着与优势所指示方向的相反方向变化时，应当保留原有的梯度。
 
 #### PPO-Clip 的优化目标
@@ -614,7 +614,7 @@ L_{t}^{\text{Clip}}(\theta)=\begin{cases}
 \max(w_{t}(\theta),1-\epsilon)\hat{A}_{t}, & \hat{A}_{t}< 0
 \end{cases}\tag{13}
 $$
-观察式 $\ref{eq:13}$ 可以发现，虽然我们根据优势的正负分别采用了 min 和 max 操作，但是由于不等式两边同乘一个负数会改变不等号的方向，当我们将 $\hat{A}_{t}$ 移入两个函数的内部时，就可以统一使用 min 操作。
+观察式 $\ref{eq:13}$ 可以发现，虽然我们根据优势的正负分别采用了 $\min$ 和 $\max$ 操作，但是由于不等式两边同乘一个负数会改变不等号的方向，当我们将 $\hat{A}_{t}$ 移入两个函数的内部时，就可以统一使用 $\min$ 操作。
 $$
 L_{t}^{\text{Clip}}(\theta)=\begin{cases}
 \min\left( w_{t}(\theta)\hat{A}_{t},(1+\epsilon)\hat{A}_{t} \right) , & \hat{A}_{t}\geqslant 0 \\
@@ -623,9 +623,9 @@ L_{t}^{\text{Clip}}(\theta)=\begin{cases}
 $$
 这也使得我们可以从另一个角度理解裁剪操作。无论优势估计的符号如何，我们实际上都在为单个样本能够贡献的代理目标值设置一个上限。
 
-回顾式 $\ref{eq:11}$ 和 $\ref{eq:12}$ 中裁剪前后的两个代理目标，恰好可以通过取二者的较小值来实现这一操作。
+回顾式 $\ref{eq:11}$ 和式 $\ref{eq:12}$ 中裁剪前后的两个代理目标，恰好可以通过取二者的较小值来实现这一操作。
 $$
-L_{t}^{\text{Clip}}(\theta)=\min\left( L_{t}^{\text{CPI}}(\theta),L_{t}^{\text{clip}}(\theta) \right)
+L_{t}^{\text{Clip}}(\theta)=\min\left( L_{t}^{\text{CPI}}(\theta),L_{t}^{\text{double}}(\theta) \right)
 $$
 
 > [!note]- 为什么取较小值就能够实现单侧裁剪？
@@ -658,7 +658,7 @@ $$
 > [!note] 裁剪后的代理目标
 > 在之前的推导中，我们从期望折扣累积回报出发，因此不同时间步对代理目标的贡献还需要乘以对应的折扣权重 $\gamma^{t}$。裁剪后的 [[#^e612d5|代理目标]] 可以写为
 > $$
-> \mathbb{E}_{\tau \sim p_{\theta_{\text{old}}}}\left[ \sum_{t=0}^{T-1}\gamma^{t}L_{t}^{\text{Clip}}(\theta) \right] 
+> \mathbb{E}_{\tau \sim p_{\theta_{\text{old}}}}\left[ \sum_{t=0}^{T-1}\gamma^{t}L_{t}^{\text{Clip}}(\theta) \right]
 > $$
 > 在 PPO 的常见实现中，我们通常直接对采样得到的时间步取经验平均，不再额外使用 $\gamma^{t}$ 对各个时间步进行加权。后续的算法实现也将沿用这一方式。
 >
@@ -679,7 +679,7 @@ $$
 \nabla_{\theta}L_{t}^{\text{Clip}}(\theta)=\begin{cases}
 0, & \hat{A}_{t}>0,w_{t}(\theta)>1+\epsilon \\
 0, & \hat{A}_{t}<0,w_{t}(\theta)<1-\epsilon \\
-\nabla_{\theta}L_{t}^{\text{CPI}}(\theta), & \text{others.}
+\nabla_{\theta}L_{t}^{\text{CPI}}(\theta), & \text{其他情况}
 \end{cases}\tag{15}
 $$
 与之前学习过的策略梯度算法相比，PPO 对每个样本所提供的策略梯度进行了两项调整：
@@ -699,7 +699,7 @@ $$
 >
 > **PPO 限制了进一步改变动作概率所能获得的优化收益，但无法保证动作概率比值始终处于裁剪区间内。**
 
-至此，我们已经完成了 PPO 策略优化目标的构造。接下来，我们将结合之前学习过的 [[00_Inbox/强化学习/Actor-Critic算法|Actor-Critic算法]] 与 [[00_Inbox/强化学习/GAE|广义优势估计]]，进一步讨论 PPO 的完整算法流程。
+至此，我们已经完成了 PPO 策略优化目标的构造。接下来，我们将结合之前学习过的 [[00_Inbox/强化学习/Actor-Critic算法|Actor-Critic 算法]] 与 [[00_Inbox/强化学习/GAE|广义优势估计]]，进一步讨论 PPO 的完整算法流程。
 
 ## PPO 的算法实现
 
@@ -716,7 +716,7 @@ $$
 > [!tip] 从什么时候开始，我们使用的是旧策略的数据？
 > 假设我们利用策略 $\pi_{\theta_{\text{old}}}$ 采集了一批数据，并将其划分为若干个 Mini-batch。在处理第一个 Mini-batch 时，当前策略与采样策略完全相同，因此所有样本的重要性权重为 $1$，裁剪操作也不会发挥作用。
 >
-> 然而，在完成第一次参数更新之后，当前策略已经发生了变化。此时，即使我们尚未完成第一个 Epoch，剩余 Mini-batch 中的数据也已经是由旧策略采样得到的了。
+> 然而，在完成第一次参数更新之后，当前策略已经发生了变化。此时，即使我们尚未完成第一个 Epoch，剩余 Mini-batch 中的样本也已经来自旧策略。
 >
 > 因此，在之后的每一次参数更新中，我们都需要计算当前策略相对于**采样时的旧策略**的重要性权重。
 
@@ -732,7 +732,7 @@ $$
 
 #### 策略网络
 
-回顾之前得到的裁剪代理目标式 $\ref{eq:14}$，对于单个时间步，有
+回顾式 $\ref{eq:14}$ 中的裁剪代理目标，对于单个时间步，有
 $$
 L_{t}^{\text{Clip}}(\theta)=\min\left( w_{t}(\theta)\hat{A}_{t},\operatorname{clip}(w_{t}(\theta),1-\epsilon,1+\epsilon)\hat{A}_{t} \right)
 $$
@@ -751,7 +751,7 @@ $$
 > $$
 > 利用对数的运算性质，可以将重要性权重的计算改写为
 > $$
-> w_{t}(\theta)=\exp \left( \log \pi_{\theta}(a_{t}\mid s_{t})-\mathscr{l}_{t}^{\text{old}} \right) 
+> w_{t}(\theta)=\exp \left( \log \pi_{\theta}(a_{t}\mid s_{t})-\mathscr{l}_{t}^{\text{old}} \right)
 > $$
 > 这样可以避免直接计算两个极小概率的比值，提高数值计算的稳定性。
 >
@@ -777,12 +777,12 @@ $$
 
 综合上述分析，对于每一个时间步，我们最终需要保存的信息为
 $$
-\left( s_{t},a_{t},\mathscr{l}_{t}^{\text{old}},\hat{A}_{t},\hat{G}_{t}^{\lambda} \right) 
+\left( s_{t},a_{t},\mathscr{l}_{t}^{\text{old}},\hat{A}_{t},\hat{G}_{t}^{\lambda} \right)
 $$
 其中
-- $(s_{t},a_{t})$ 为状态与动作
-- $\mathscr{l}_{t}^{\text{old}}=\log \pi_{\theta_{\text{old}}}(a_{t}\mid s_{t}),\hat{A}_{t}$ 用于优化策略网络
-- $\hat{G}_{t}^{\lambda}$ 用于优化价值网络
+- $(s_{t},a_{t})$ 为状态与动作。
+- 旧策略的动作对数概率 $\mathscr{l}_{t}^{\text{old}}$ 与优势估计 $\hat{A}_{t}$ 用于优化策略网络。
+- 价值目标 $\hat{G}_{t}^{\lambda}$ 用于优化价值网络。
 
 将所有时间步对应的训练样本收集起来，就得到了本次采样对应的训练数据集。
 $$
@@ -810,13 +810,13 @@ $$
 \mathcal{L}_{V}(\omega)&=\dfrac{1}{2M}\sum_{i\in \mathcal{B}}\left( \hat{G}_{i}^{\lambda}-V_{\omega}(s_{i}) \right) ^{2}
 \end{align}\tag{17}
 $$
-其中，重要性权重 $w_{i}(\theta)$ 利用当前策略网络计算得到的动作对数概率与采样时保存的动作对数概率计算得到。
+其中，重要性权重 $w_{i}(\theta)$ 由当前策略的动作对数概率与采样时保存的动作对数概率计算得到。
 $$
-w_{i}(\theta)=\exp \left( \log \pi_{\theta}(a_{i}\mid s_{i})-\mathscr{l}_{i}^{\text{old}} \right) 
+w_{i}(\theta)=\exp \left( \log \pi_{\theta}(a_{i}\mid s_{i})-\mathscr{l}_{i}^{\text{old}} \right)
 $$
 
 > [!tip] 哪些量需要参与梯度计算？
-> 由于 $\mathscr{l}_{i}^{\text{old}},\hat{A}_{i}$ 与 $\hat{G}_{i}^{\lambda}$ 都是预先计算并保存在训练数据集中的常量，因此这里省略了之前使用的梯度阻断符号 $\operatorname{sg}(\cdot)$。
+> 由于 $\mathscr{l}_{i}^{\text{old}}$、$\hat{A}_{i}$ 与 $\hat{G}_{i}^{\lambda}$ 都是预先计算并保存在训练数据集中的常量，因此这里省略了之前使用的梯度阻断符号 $\operatorname{sg}(\cdot)$。
 >
 > 在上述的两个损失函数中，只有当前网络计算得到的 $\log \pi_{\theta}(a_{i}\mid s_{i})$ 与 $V_{\omega}(s_{i})$ 需要参与梯度计算。
 
@@ -830,7 +830,7 @@ $$
 $$
 \mathcal{H}(\pi_{\theta}(\cdot\mid s))=-\sum_{a\in \mathcal{A}}\pi_{\theta}(a\mid s)\log \pi_{\theta}(a\mid s)\tag{18}
 $$
-当各个动作的选择概率越接近时，策略分布的熵越大。当策略逐渐倾向于确定性选择某一个动作时，策略分布的熵逐渐趋近于 $0$。
+各个动作的选择概率越接近，策略分布的熵越大。当策略选择某个动作的概率趋近于 $1$ 时，策略分布的熵逐渐趋近于 $0$。
 
 因此，我们可以将策略分布的熵作为一个额外的正则项加入优化目标，鼓励策略在训练过程中保持一定的随机性。这种方法称为**熵正则化** (Entropy Regularization)。
 
@@ -896,7 +896,7 @@ $$
     \EndFor
 
     \For{$\mathcal R$ 中的每段轨迹}
-        \State 根据轨迹的终止或截断情况确定末状态价值
+        \State 令 $\hat A_T\leftarrow 0$，自然终止时 $v_T\leftarrow 0$，截断时 $v_T\leftarrow V_\omega(s_T)$
         \State 根据式 $(16)$ 逆序计算 $\hat A_t$ 与 $\hat G_t^\lambda$
         \State 将各时间步的 $(s_t,a_t,\mathscr{l}_t^{\text{old}},\hat A_t,\hat G_t^\lambda)$ 加入 $\mathcal D$
     \EndFor
@@ -932,13 +932,13 @@ $$
 
 ## 算法总结与局限
 
-回顾之前学习过的策略梯度算法，在每次完成策略更新之后，由于策略本身决定了训练数据的采样分布，我们通常需要重新与环境交互，才能继续评估当前策略的梯度。
+回顾之前学习过的策略梯度算法，在每次完成策略更新之后，由于策略本身决定了训练数据的采样分布，我们通常需要重新与环境交互，才能继续估计当前策略的梯度。
 
 为了更加充分地利用已经采集到的数据，我们引入了重要性采样，并借助性能差异引理构造了一个能够利用旧策略采样数据进行优化的代理目标。在此基础上，PPO 进一步通过裁剪操作抑制过大的策略更新，使得我们能够利用同一批采样数据进行多轮 Mini-batch 训练。
 
 > [!summary] 近端策略优化 (PPO-Clip)
 > $$
-> L^{\text{Clip}}(\theta)=\hat{\mathbb{E}}_{t}\left[ \min\left( w_{t}(\theta)\hat{A}_{t},\operatorname{clip}(w_{t}(\theta),1-\epsilon,1+\epsilon)\hat{A}_{t} \right)  \right] 
+> L^{\text{Clip}}(\theta)=\hat{\mathbb{E}}_{t}\left[ \min\left( w_{t}(\theta)\hat{A}_{t},\operatorname{clip}(w_{t}(\theta),1-\epsilon,1+\epsilon)\hat{A}_{t} \right)  \right]
 > $$
 > 其中，$w_{t}(\theta)=\dfrac{\pi_{\theta}(a_{t}\mid s_{t})}{\pi_{\theta_{\text{old}}}(a_{t}\mid s_{t})}$。
 > - **重要性采样**：利用新旧策略选择同一动作的概率比值，修正动作选择分布的变化。
@@ -949,11 +949,11 @@ $$
 
 一方面，为了更加充分地利用采样数据，我们希望能够利用同一批数据进行尽可能多次的策略更新。另一方面，随着策略更新次数的增加，当前策略可能逐渐偏离采样时的旧策略，使得我们在构造代理目标时所做的近似越来越不准确。
 
-因此，我们能够在多大程度上复用已有的采样数据，很大程度取决于我们能否有效地控制策略更新的幅度。
+因此，我们能够在多大程度上复用已有的采样数据，很大程度上取决于我们能否有效地控制策略更新的幅度。
 
 那么，PPO 中的裁剪机制能否很好地完成这一任务？
 
-回顾之前对裁剪代理目标的梯度分析，裁剪操作仅仅消除了部分样本继续推导策略更新的梯度，并不能组织其他样本引起的参数更新进一步改变这些动作的选择概率。因此，即使引入了裁剪机制，我们仍然需要谨慎地选择学习率、裁剪范围以及训练轮次。
+回顾之前对裁剪代理目标的梯度分析，裁剪操作仅仅消除了部分样本继续推动策略更新的梯度，并不能阻止其他样本引起的参数更新进一步改变这些动作的选择概率。因此，即使引入了裁剪机制，我们仍然需要谨慎地选择学习率、裁剪范围以及训练轮数。
 
 然而，如果为了保证训练的稳定性而选择过小的裁剪范围，即使某些动作具有较大的优势估计，它们也可能在选择概率仅仅发生了微小变化之后就停止提供梯度，从而限制策略的学习效率。
 
@@ -961,11 +961,32 @@ $$
 
 > [!info] PPO 的进一步改进
 > 如何更加有效地控制策略更新的幅度，是 PPO 提出之后的一个重要研究方向。
-> - TRGPPO 根据旧策略的动作概率与信赖域约束，自适应地调整不同动作的裁剪范围。
-> - Truly PPO 引入回退机制，在策略偏离过远时提供纠正这一变化的梯度。
-> - ESPO 直接监控策略的变化程度，通过提前更新取代裁剪操作。
-> 
-> 此外，GePPO 等方法进一步拓展了 PPO 对历史采样数据的利用能力。
+> - [TRGPPO](https://proceedings.neurips.cc/paper/2019/file/a666587afda6e89aec274a3657558a27-Paper.pdf)[^3] 根据旧策略的动作概率与信赖域约束，自适应地调整不同动作的裁剪范围。
+> - [Truly PPO](https://proceedings.mlr.press/v115/wang20b/wang20b.pdf)[^4] 引入回退机制，在策略偏离过远时提供纠正这一变化的梯度。
+> - [ESPO](https://arxiv.org/abs/2202.00079)[^5] 直接监控策略的变化程度，通过提前停止更新取代裁剪操作。
+>
+> 此外，[GePPO](https://proceedings.neurips.cc/paper/2021/file/63c4b1baf3b4460fa9936b1a20919bec-Paper.pdf)[^6] 等方法进一步拓展了 PPO 对历史采样数据的利用能力。
 
 ---
 
+至此，我们已经完成了从 REINFORCE 到近端策略优化的整个学习过程。从最初利用采样得到的累积回报估计策略梯度，到引入价值网络与广义优势估计，再到利用裁剪代理目标控制策略更新的幅度，我们逐渐建立起了一套较为完整的策略优化方法。
+
+随着大语言模型的发展，PPO 也被广泛应用于语言模型的训练。在以 [InstructGPT](https://proceedings.neurips.cc/paper_files/paper/2022/file/b1efde53be364a73914f58805a001731-Paper-Conference.pdf)[^7] 为代表的 [[00_Inbox/AgenticRL/RLHF|人类反馈强化学习 (RLHF)]] 中，研究人员利用从人类偏好中学习到的奖励函数，通过 PPO 优化语言模型的生成策略。
+
+此外，大语言模型自身的特点也为策略梯度算法的发展提供了新的思路。DeepSeek 在 [DeepSeekMath](https://arxiv.org/abs/2402.03300)[^8] 中提出的 [[00_Inbox/AgenticRL/GRPO|组相对策略优化 (GRPO)]] 便是在保留 PPO 裁剪代理目标的基础上，利用针对同一问题生成的多个回答之间的相对表现估计优势，从而省去了额外训练价值网络的开销。
+
+[^1]: John Schulman, Filip Wolski, Prafulla Dhariwal, Alec Radford, Oleg Klimov. *Proximal Policy Optimization Algorithms*. arXiv:1707.06347, 2017.
+
+[^2]: John Schulman, Sergey Levine, Pieter Abbeel, Michael Jordan, Philipp Moritz. *Trust Region Policy Optimization*. ICML 2015.
+
+[^3]: Yuhui Wang, Hao He, Xiaoyang Tan, Yaozhong Gan. *Trust Region-Guided Proximal Policy Optimization*. NeurIPS 2019.
+
+[^4]: Yuhui Wang, Hao He, Xiaoyang Tan. *Truly Proximal Policy Optimization*. UAI 2019 (PMLR 115, 2020).
+
+[^5]: Mingfei Sun, Vitaly Kurin, Guoqing Liu, Sam Devlin, Tao Qin, Katja Hofmann, Shimon Whiteson. *You May Not Need Ratio Clipping in PPO*. arXiv:2202.00079, 2022.
+
+[^6]: James Queeney, Ioannis Ch. Paschalidis, Christos G. Cassandras. *Generalized Proximal Policy Optimization with Sample Reuse*. NeurIPS 2021.
+
+[^7]: Long Ouyang, Jeffrey Wu, Xu Jiang, Diogo Almeida, Carroll Wainwright, Pamela Mishkin, Chong Zhang, Sandhini Agarwal, Katarina Slama, Alex Ray, John Schulman, Jacob Hilton, Fraser Kelton, Luke Miller, Maddie Simens, Amanda Askell, Peter Welinder, Paul F. Christiano, Jan Leike, Ryan Lowe. *Training language models to follow instructions with human feedback*. NeurIPS 2022.
+
+[^8]: Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao Song, Xiao Bi, Haowei Zhang, Mingchuan Zhang, Y. K. Li, Y. Wu, Daya Guo. *DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models*. arXiv:2402.03300, 2024.
