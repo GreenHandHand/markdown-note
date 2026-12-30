@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Green&#39;s Notes</title>
+  <meta name="description" content="在北京读研，研究大语言模型。这里的笔记主要是写给未来的自己看的。如果你比我先用上了，我也很开心。" />
+  <link rel="alternate" type="application/rss+xml" title="Green&#39;s Notes RSS" href="rss.xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/style.css" />
+  <link rel="stylesheet" href="assets/theme.css" />
+  <script src="assets/preferences.js"></script>
+  <script src="assets/posts.js"></script>
+  <script type="module" src="assets/search.js"></script>
+
+  <link rel="stylesheet" href="assets/home.css" />
+  <script type="module" src="assets/home.js"></script>
+</head>
+<body>
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <a class="site-brand" href="index.html" id="brandHomeLink">Green</a>
+
+      <nav class="nav-links" id="navLinks" aria-label="主导航">
+        <button class="nav-link active" data-view="writing">文章</button>
+        <button class="nav-link" data-view="topics">专题</button>
+        <button class="nav-link" data-view="about">关于</button>
+        <span class="nav-underline" id="navUnderline"></span>
+      </nav>
+
+      <div class="util-actions">
+        <button aria-label="搜索" class="search-btn" id="openSearchBtn" title="搜索 (⌘K)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span>⌘K</span>
+        </button>
+
+        <button class="icon-btn" id="fontPresetBtn" title="切换字体">Aa</button>
+        <div class="font-popover" id="fontPopover">
+          <a class="fp-opt mobile-rss" href="rss.xml">RSS 订阅</a>
+          <button class="fp-opt" data-font="songti-georgia">Georgia + 宋体</button>
+          <button class="fp-opt" data-font="pingfang-georgia">Georgia + 苹方</button>
+          <button class="fp-opt" data-font="wenkai-georgia">Georgia + 霞鹜文楷</button>
+          <button class="fp-opt" data-font="wenkai-maple">Maple + 霞鹜文楷</button>
+        </div>
+
+        <a class="icon-btn" href="rss.xml" target="_blank" title="RSS" aria-label="RSS">
+          <svg width="14.5" height="14.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+        </a>
+
+        <button class="icon-btn" id="themeToggleBtn" title="切换亮/暗色主题">
+          <svg id="iconSun" width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <svg id="iconMoon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <section class="view-panel active" id="view-writing">
+      <div class="hero">
+        <div class="hero-copy">
+          <h1 class="hero-title">Green&#39;s Notes</h1>
+          <p class="hero-bio">在北京读研，研究大语言模型。这里的笔记主要是写给未来的自己看的。如果你比我先用上了，我也很开心。</p>
+          <div class="hero-links">
+            <a href="https://github.com/GreenHandHand">GitHub ↗</a><a href="mailto:781740145@qq.com">Email ↗</a>
+          </div>
+        </div>
+
+        <div class="hero-constellation" aria-hidden="true">
+          <svg viewBox="0 0 420 152" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <g stroke="var(--constellation-edge)" stroke-width="0.8">
+    <line x1="18" y1="74" x2="42" y2="48" stroke-opacity="0.32" />
+    <line x1="18" y1="74" x2="48" y2="86" stroke-opacity="0.34" />
+    <line x1="42" y1="48" x2="66" y2="26" stroke-opacity="0.28" />
+    <line x1="42" y1="48" x2="78" y2="54" stroke-opacity="0.42" />
+    <line x1="42" y1="48" x2="48" y2="86" stroke-opacity="0.36" />
+    <line x1="66" y1="26" x2="78" y2="54" stroke-opacity="0.34" />
+    <line x1="66" y1="26" x2="104" y2="34" stroke-opacity="0.24" />
+    <line x1="48" y1="86" x2="78" y2="54" stroke-opacity="0.38" />
+    <line x1="48" y1="86" x2="84" y2="102" stroke-opacity="0.30" />
+    <line x1="78" y1="54" x2="104" y2="34" stroke-opacity="0.32" />
+    <line x1="78" y1="54" x2="84" y2="102" stroke-opacity="0.28" />
+    <line x1="78" y1="54" x2="152" y2="78" stroke-opacity="0.28" />
+    <line x1="84" y1="102" x2="152" y2="78" stroke-opacity="0.22" />
+    <line x1="104" y1="34" x2="176" y2="52" stroke-opacity="0.18" />
+    <line x1="152" y1="78" x2="176" y2="52" stroke-opacity="0.38" />
+    <line x1="152" y1="78" x2="168" y2="114" stroke-opacity="0.34" />
+    <line x1="152" y1="78" x2="204" y2="84" stroke-opacity="0.44" />
+    <line x1="176" y1="52" x2="212" y2="42" stroke-opacity="0.35" />
+    <line x1="176" y1="52" x2="204" y2="84" stroke-opacity="0.42" />
+    <line x1="212" y1="42" x2="204" y2="84" stroke-opacity="0.36" />
+    <line x1="212" y1="42" x2="248" y2="62" stroke-opacity="0.34" />
+    <line x1="168" y1="114" x2="204" y2="84" stroke-opacity="0.38" />
+    <line x1="168" y1="114" x2="218" y2="126" stroke-opacity="0.32" />
+    <line x1="204" y1="84" x2="218" y2="126" stroke-opacity="0.44" />
+    <line x1="204" y1="84" x2="248" y2="62" stroke-opacity="0.42" />
+    <line x1="204" y1="84" x2="256" y2="104" stroke-opacity="0.40" />
+    <line x1="218" y1="126" x2="256" y2="104" stroke-opacity="0.36" />
+    <line x1="218" y1="126" x2="192" y2="142" stroke-opacity="0.24" />
+    <line x1="248" y1="62" x2="256" y2="104" stroke-opacity="0.38" />
+    <line x1="248" y1="62" x2="282" y2="78" stroke-opacity="0.34" />
+    <line x1="256" y1="104" x2="282" y2="78" stroke-opacity="0.32" />
+    <line x1="256" y1="104" x2="278" y2="128" stroke-opacity="0.25" />
+    <line x1="248" y1="62" x2="334" y2="38" stroke-opacity="0.24" />
+    <line x1="282" y1="78" x2="348" y2="70" stroke-opacity="0.28" />
+    <line x1="256" y1="104" x2="348" y2="70" stroke-opacity="0.20" />
+    <line x1="334" y1="38" x2="366" y2="24" stroke-opacity="0.32" />
+    <line x1="334" y1="38" x2="348" y2="70" stroke-opacity="0.38" />
+    <line x1="334" y1="38" x2="384" y2="48" stroke-opacity="0.36" />
+    <line x1="366" y1="24" x2="384" y2="48" stroke-opacity="0.32" />
+    <line x1="366" y1="24" x2="404" y2="32" stroke-opacity="0.24" />
+    <line x1="348" y1="70" x2="384" y2="48" stroke-opacity="0.40" />
+    <line x1="348" y1="70" x2="378" y2="92" stroke-opacity="0.30" />
+    <line x1="384" y1="48" x2="404" y2="32" stroke-opacity="0.28" />
+    <line x1="384" y1="48" x2="408" y2="68" stroke-opacity="0.30" />
+    <line x1="378" y1="92" x2="408" y2="68" stroke-opacity="0.26" />
+  </g>
+  <!-- Multi-hue Catppuccin Hub Halos -->
+  <g>
+    <circle cx="78" cy="54" r="8" fill="var(--ctp-blue)" fill-opacity="0.14" />
+    <circle cx="204" cy="84" r="10" fill="var(--ctp-mauve)" fill-opacity="0.14" />
+    <circle cx="218" cy="126" r="8.5" fill="var(--ctp-sapphire)" fill-opacity="0.14" />
+    <circle cx="384" cy="48" r="8" fill="var(--ctp-teal)" fill-opacity="0.14" />
+  </g>
+  <!-- Cluster Satellite Nodes -->
+  <g>
+    <circle cx="18" cy="74" r="2.1" fill="var(--ctp-lavender)" fill-opacity="0.58" />
+    <circle cx="42" cy="48" r="2.5" fill="var(--ctp-blue)" fill-opacity="0.72" />
+    <circle cx="66" cy="26" r="2.0" fill="var(--ctp-sapphire)" fill-opacity="0.60" />
+    <circle cx="48" cy="86" r="2.6" fill="var(--ctp-lavender)" fill-opacity="0.66" />
+    <circle cx="104" cy="34" r="1.9" fill="var(--ctp-teal)" fill-opacity="0.56" />
+    <circle cx="84" cy="102" r="2.1" fill="var(--ctp-mauve)" fill-opacity="0.58" />
+    <circle cx="152" cy="78" r="2.7" fill="var(--ctp-lavender)" fill-opacity="0.72" />
+    <circle cx="176" cy="52" r="2.4" fill="var(--ctp-mauve)" fill-opacity="0.66" />
+    <circle cx="212" cy="42" r="2.2" fill="var(--ctp-peach)" fill-opacity="0.64" />
+    <circle cx="168" cy="114" r="2.3" fill="var(--ctp-sapphire)" fill-opacity="0.64" />
+    <circle cx="192" cy="142" r="1.7" fill="var(--ctp-lavender)" fill-opacity="0.48" />
+    <circle cx="248" cy="62" r="2.8" fill="var(--ctp-blue)" fill-opacity="0.72" />
+    <circle cx="256" cy="104" r="2.6" fill="var(--ctp-teal)" fill-opacity="0.68" />
+    <circle cx="282" cy="78" r="2.1" fill="var(--ctp-mauve)" fill-opacity="0.58" />
+    <circle cx="278" cy="128" r="1.8" fill="var(--ctp-peach)" fill-opacity="0.52" />
+    <circle cx="334" cy="38" r="2.5" fill="var(--ctp-sapphire)" fill-opacity="0.68" />
+    <circle cx="366" cy="24" r="2.0" fill="var(--ctp-lavender)" fill-opacity="0.58" />
+    <circle cx="348" cy="70" r="2.6" fill="var(--ctp-teal)" fill-opacity="0.70" />
+    <circle cx="404" cy="32" r="1.8" fill="var(--ctp-pink)" fill-opacity="0.54" />
+    <circle cx="378" cy="92" r="2.0" fill="var(--ctp-blue)" fill-opacity="0.56" />
+    <circle cx="408" cy="68" r="2.1" fill="var(--ctp-lavender)" fill-opacity="0.56" />
+  </g>
+  <!-- Multi-hue Catppuccin Hub Cores -->
+  <g>
+    <circle cx="78" cy="54" r="3.6" fill="var(--ctp-blue)" fill-opacity="0.86" />
+    <circle cx="204" cy="84" r="4.3" fill="var(--ctp-mauve)" fill-opacity="0.88" />
+    <circle cx="218" cy="126" r="3.8" fill="var(--ctp-sapphire)" fill-opacity="0.84" />
+    <circle cx="384" cy="48" r="3.4" fill="var(--ctp-teal)" fill-opacity="0.84" />
+  </g>
+</svg>
+
+        </div>
+      </div>
+
+      <div class="featured-section" id="featuredSection">
+        <div class="featured-head-row">
+          <h2 class="featured-heading">随机笔记</h2>
+          <button class="shuffle-btn" id="shuffleFeaturedBtn" type="button" title="换一组随机笔记" aria-label="换一组随机笔记">
+            <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            <span>换一组</span>
+          </button>
+        </div>
+        <div class="featured-columns" id="featuredColumns"></div>
+      </div>
+
+      <div class="workspace" id="archive">
+        <aside class="topic-sidebar" aria-label="专题分类">
+          <h2 class="sidebar-heading">专题</h2>
+          <div class="rail-list" id="categoryRail">
+            <span class="rail-dot" id="railDot"></span>
+          </div>
+        </aside>
+
+        <div>
+          <div class="stream-header">
+            <div class="stream-header-left">
+              <h2 class="stream-title" id="streamTitle">全部文章</h2>
+
+              <div class="inline-dd" id="yearDdWrap">
+                <button class="bare-dd-btn tabular" id="yearDdBtn" type="button">
+                  <span id="yearDdLabel">全部年份</span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="bare-dd-menu tabular" id="yearDdMenu"></div>
+              </div>
+
+              <div class="inline-dd" id="sortDdWrap">
+                <button class="bare-dd-btn" id="sortDdBtn" type="button">
+                  <span id="sortDdLabel">最新排序</span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="bare-dd-menu" id="sortDdMenu">
+                  <button class="bare-dd-opt" data-val="newest" type="button">最新排序</button>
+                  <button class="bare-dd-opt" data-val="oldest" type="button">最早排序</button>
+                  <button class="bare-dd-opt" data-val="words" type="button">长文优先</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="stream-header-right">
+              <input type="text" aria-label="筛选文章" class="quiet-filter" id="inlineFilterInput" placeholder="筛选…" autocomplete="off" />
+              <div class="view-toggles">
+                <button class="view-icon-btn active" aria-label="导读视图" id="btnDetailedView" title="导读视图">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="14" y2="12"/><line x1="4" y1="18" x2="18" y2="18"/></svg>
+                </button>
+                <button class="view-icon-btn" aria-label="紧凑目录" id="btnCompactView" title="紧凑目录">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="4.5" cy="6" r="1" fill="currentColor"/><line x1="8.5" y1="6" x2="20" y2="6"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><line x1="8.5" y1="12" x2="20" y2="12"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/><line x1="8.5" y1="18" x2="20" y2="18"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="entries-stage" id="entriesStage">
+            <div class="row-hover-follower" id="rowFollower"></div>
+            <div id="entriesContainer" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view-panel" id="view-topics">
+      <div class="topics-grid" id="topicsGrid"></div>
+    </section>
+
+    <section class="view-panel" id="view-about">
+      <div class="about-wrap">
+        <div class="colophon-sec"><h2>关于我</h2><p>Hi，我是 Jincong。</p><p>目前在北京读研，研究方向是大语言模型。平时写点代码，偶尔也写点别的。</p><div class="hero-links"><a href="https://github.com/GreenHandHand">GitHub ↗</a><a href="mailto:781740145@qq.com">Email ↗</a></div></div><div class="colophon-sec"><h2>关于这些笔记</h2><p>如果你在这里看到「显然」两个字，但想了半天也没觉得哪里显然，欢迎给我发邮件。</p><p>说不定我回头再看一遍，也觉得不显然了。</p></div><div class="colophon-sec"><h2>如何阅读</h2><p>有些笔记会比较长。如果你只关心其中的某个问题，可以直接从目录跳过去。</p><p>一些不影响正文理解的推导和补充说明被折叠了起来，感兴趣的话可以展开看看。</p><p>另外，有几个可能用得上的快捷键：</p><ul><li><code>⌘ K</code> / <code>Ctrl K</code>　搜索笔记</li><li><code>Z</code>　切换专注模式</li><li>将鼠标悬停在公式引用或脚注上，可以预览对应的内容。</li></ul><p>笔记之间有不少交叉引用，顺着链接读下去，可能会离最初想看的东西越来越远。</p></div><div class="colophon-sec"><h2>关于本站</h2><p>这里的笔记都写在 Obsidian 里，挑了一部分放到网上。</p><p>网站由 Obsidian 直接导出，做了一些额外的排版和交互优化。保留了双向链接、关系图谱，以及一些我自己很喜欢的阅读功能。</p><p>没有广告，没有访问统计，也没有追踪脚本。</p><p>如果你习惯使用 RSS，也可以<a href="rss.xml">订阅本站</a>。</p></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    © 2026 Green
+  </footer>
+</body>
+</html>
