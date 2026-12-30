@@ -4,6 +4,7 @@ tags:
 aliases:
   - PPO
   - 近端策略优化
+publish: true
 ---
 
 # 近端策略优化
