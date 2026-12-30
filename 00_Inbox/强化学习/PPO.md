@@ -5,6 +5,8 @@ aliases:
   - PPO
   - 近端策略优化
 publish: true
+date: 2026-12-30
+slug: ppo
 ---
 
 # 近端策略优化

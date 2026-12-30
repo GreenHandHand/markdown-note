@@ -5,6 +5,8 @@ aliases:
   - GAE
   - 广义优势估计
 publish: true
+date: 2026-12-30
+slug: gae
 ---
 
 # 广义优势估计

@@ -12,6 +12,11 @@ const contracts = [
   ["exportFiles", "  static async exportFiles(files, destination, saveFiles, deleteOld) {", "\n  static async exportFolder(", "d35523ebe1a39624310aeda81b436dd52bed7da2d2ee7b1938e9c53aaaba1cdf"],
 ];
 const hash = (code) => createHash("sha256").update(code).digest("hex");
+// Both reviewed implementations emit the same div/span citation markup.
+const citationDigests = new Set([
+  "6509b1804fb2fd1913ce113642ed3a8c4ffd5efec443e0a1c08b4b3fbb7ae43d", // 1.3.9: document.createElement
+  "702ff0529b190f7dfd2057fd0293e0fb991db7d2893349d11a7720a029c53528", // 1.3.12: createDiv/createSpan
+]);
 export const pluginIds = ["webpage-html-export", "equation-citator", "obsidian-excalidraw-plugin",
   "pseudocode-in-obs", "sidenote-primitive", "markdown-component-blocks"];
 
@@ -30,7 +35,7 @@ export function verifyUpstream(id, version, source) {
   if (id === "equation-citator") {
     const fragments = [...code.matchAll(/em-math-citation-container/g)]
       .map(({ index }) => code.slice(index - 60, index + 200));
-    if (hash(fragments.join("\n")) !== "6509b1804fb2fd1913ce113642ed3a8c4ffd5efec443e0a1c08b4b3fbb7ae43d") fail("公式引用");
+    if (!citationDigests.has(hash(fragments.join("\n")))) fail("公式引用");
   }
 }
 

@@ -7,7 +7,7 @@
 安装 Git、Node.js 22 或更高版本、Obsidian 桌面版。用 Obsidian 打开仓库根目录，在通用设置里启用命令行界面，等待索引完成。以下插件通常不会随这个仓库同步，括号里列出本次核对的版本。
 
 - Webpage HTML Export（`webpage-html-export` 1.9.2）
-- Equation Citator（`equation-citator` 1.3.9）
+- Equation Citator（`equation-citator` 1.3.12，补丁仍兼容 1.3.9）
 - Excalidraw（`obsidian-excalidraw-plugin` 2.22.1）
 - `pseudocode-in-obs` 1.6.5
 - `sidenote-primitive` 0.2.1
