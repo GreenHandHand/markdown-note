@@ -9,19 +9,13 @@ publish: false
 
 # 组相对策略优化
 
-**组相对策略优化** (Group Relative Policy Optimization, GRPO) 是 DeepSeek 团队于 2024 年在 [DeepSeekMath](https://arxiv.org/abs/2402.03300)[^1] 中提出的一种策略梯度算法。2025 年，DeepSeek 将 GRPO 用于 [DeepSeek-R1-Zero 与 DeepSeek-R1](https://www.nature.com/articles/s41586-025-09422-z)[^2] 的训练，展示了如何通过大规模强化学习提升语言模型的推理能力。
+**组相对策略优化** (Group Relative Policy Optimization, GRPO) 是 DeepSeek 团队于 2024 年在 [DeepSeekMath](https://arxiv.org/abs/2402.03300)[^1] 中提出的一种策略梯度算法，最初用于降低数学推理模型在强化学习阶段的显存与计算开销。让 GRPO 受到广泛关注的，是次年发布的 [DeepSeek-R1](https://www.nature.com/articles/s41586-025-09422-z)[^2]。
 
-2022 年，Wei 等人提出了**思维链提示** (Chain-of-Thought Prompting, [CoT Prompting](https://arxiv.org/abs/2201.11903)[^3])。他们发现，在提示词中示范如何一步步推导出答案，可以引导模型生成类似的中间推理过程，显著提高它在一些复杂推理任务上的准确率。那么，**如果不给出解题示范，也不逐步评价推理过程，模型能否通过对最终结果的反馈，自己学会更有效的推理方式？**
+2024 年，OpenAI 的 [o1](https://openai.com/index/learning-to-reason-with-llms/) 展示了长思维链推理的潜力。给模型更多时间思考，它就能解出更多复杂的数学和编程问题。然而，o1 的模型权重并未公开，调用 API 的费用也相当高。2025 年 1 月，DeepSeek 发布了使用 GRPO 进行强化学习的 R1。根据 DeepSeek 公布的评测结果，R1 在多项数学与编程任务上的表现与 o1 相当，在 AIME 2024 和 LiveCodeBench 上甚至略有领先，而每百万输出 token 的 API 价格仅为 2.19 美元，约为当时 o1 的 1/27。[^3] DeepSeek 还公开了模型权重，并详细介绍了奖励设计、数据构造与策略优化的过程。**R1 由此为开源社区提供了一条训练高性能推理模型的可行路线，GRPO 正是其中的核心算法。**
 
-在训练 DeepSeek-R1-Zero 时，研究人员跳过了监督微调，直接在基础模型上使用 GRPO 进行强化学习，根据答案的正确性和输出格式给予奖励。随着训练的进行，模型逐渐生成了更长的思维链，开始检查中间结果，在发现错误后重新推导，有时还会换一种思路求解。**这些推理行为并没有被逐一写进奖励函数。**
+在经典的 [[00_Inbox/AgenticRL/RLHF|RLHF]] 中，奖励模型可以为一条完整的回答打分。但仅凭这个分数，我们很难判断**这次回答比模型在同一问题上的通常表现好多少**。利用 [[00_Inbox/强化学习/PPO|PPO]] 更新策略时，我们通常会额外训练一个价值网络 (Critic)，根据问题和已经生成的内容预测后续的期望回报，进而估计每个 token 的优势。对于大语言模型而言，这会带来可观的显存与计算开销。
 
-在此基础上，DeepSeek-R1 将强化学习与监督微调结合起来，改善了回答的可读性和通用任务表现。随着 [R1 及其蒸馏模型的权重](https://github.com/deepseek-ai/DeepSeek-R1) 公开，研究者也可以在较小的模型上研究长思维链推理。随后，[Qwen3](https://arxiv.org/pdf/2505.09388#page=11)[^4] 将直接作答和长思维链推理整合到同一个模型中，允许用户控制推理所用的 token 预算。
-
-要理解 GRPO 在推理训练中起到了什么作用，可以从 [R1-Zero 的一个训练细节](https://arxiv.org/pdf/2501.12948#page=3) 入手。对于每一道题，研究人员都会让模型独立生成 16 份解答。既然每份解答都可以根据最终答案和输出格式单独评分，**为什么还要让模型反复解同一道题？**
-
-评分告诉我们这次回答得了多少分。要判断它比模型平时的表现好多少，还需要一个比较的基准。在经典的 [[00_Inbox/AgenticRL/RLHF|RLHF]] 中，利用 [[00_Inbox/强化学习/PPO|PPO]] 更新策略时，通常会额外训练一个价值网络 (Critic)，根据问题和已经生成的内容预测后续的期望回报，进而估计每个 token 的优势。训练和维护这个网络会带来额外的显存与计算开销。
-
-GRPO 的思路是**让同一道题的多份解答互为参照**。在 R1-Zero 的训练中，这 16 份解答的平均得分就提供了一个针对当前问题的基准。GRPO 根据每份解答在组内的相对表现估计优势，再沿用 PPO 的裁剪代理目标更新策略，从而省去了额外的价值网络。
+对于同一个问题，**能否让模型多回答几次，用这组回答的平均得分作为比较的基准？** 这正是 GRPO 的出发点。在只对完整回答打分的情况下，GRPO 根据每条回答在组内的相对表现估计优势，再沿用 PPO 的裁剪代理目标更新策略，从而省去了额外的价值网络。
 
 ## 组相对优势估计
 
@@ -131,8 +125,6 @@ GRPO 的思路是**让同一道题的多份解答互为参照**。在 R1-Zero �
 
 [^1]: Zhihong Shao et al. *DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models*. arXiv:2402.03300, 2024.
 
-[^2]: Daya Guo et al. *DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning*. Nature 645, 633–638, 2025.
+[^2]: Daya Guo et al. *DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning*. Nature 645, 633–638, 2025. [模型权重与评测结果](https://github.com/deepseek-ai/DeepSeek-R1#4-evaluation-results)中的对照模型为 OpenAI o1-1217。
 
-[^3]: Jason Wei et al. *Chain-of-Thought Prompting Elicits Reasoning in Large Language Models*. NeurIPS 2022.
-
-[^4]: Qwen Team. *Qwen3 Technical Report*. arXiv:2505.09388, 2025.
+[^3]: 按 [DeepSeek-R1 发布公告](https://api-docs.deepseek.com/news/news250120/)与 [OpenAI o1 定价](https://developers.openai.com/api/docs/models/o1)计算，两者每百万输出 token 分别为 2.19 美元和 60 美元。这里比较的是 API 输出单价，单次任务的费用还取决于实际消耗的输入和输出 token 数量。
