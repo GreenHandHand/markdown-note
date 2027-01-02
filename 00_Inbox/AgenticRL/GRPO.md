@@ -19,10 +19,11 @@ publish: false
 
 ## 组相对优势估计
 
-> [!todo] 一道题只有一个基线，如何用它指导每个 token 的学习？
-> 价值网络会随着回答的生成不断更新对后续回报的预期，组内平均奖励却只反映模型在这道题上的整体表现。先从完整回答的策略梯度解释为什么可以共享基线，再讨论如何利用同一问题的多次采样估计它。
->
-> 参考 [[00_Inbox/强化学习/REINFORCE算法#引入基线|REINFORCE 的基线]]、[DeepSeekMath §4.1.1](https://arxiv.org/pdf/2402.03300#page=13)。
+在 PPO 中，随着语言模型不断生成新的 token，当前的上下文也会不断发生变化，价值网络需要根据每个位置的上下文分别估计状态价值。而对于同一个问题，多次采样得到的平均奖励只能反映模型在这个问题上的整体表现。
+
+那么，为什么我们可以利用同一个基线，指导整条回答中的所有 token 的学习？
+
+要回答这个问题，我们可以先从完整回答的策略梯度出发，看看语言模型是如何利用最终获得的奖励进行学习的，在考虑如何利用组内采样构造这一基线。
 
 ### 完整回答的策略梯度
 
@@ -125,6 +126,6 @@ publish: false
 
 [^1]: Zhihong Shao et al. *DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models*. arXiv:2402.03300, 2024.
 
-[^2]: Daya Guo et al. *DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning*. Nature 645, 633–638, 2025. [模型权重与评测结果](https://github.com/deepseek-ai/DeepSeek-R1#4-evaluation-results)中的对照模型为 OpenAI o1-1217。
+[^2]: Daya Guo et al. *DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning*. Nature 645, 633–638, 2025. [模型权重与评测结果](https://github.com/deepseek-ai/DeepSeek-R1#4-evaluation-results) 中的对照模型为 OpenAI o1-1217。
 
-[^3]: 按 [DeepSeek-R1 发布公告](https://api-docs.deepseek.com/news/news250120/)与 [OpenAI o1 定价](https://developers.openai.com/api/docs/models/o1)计算，两者每百万输出 token 分别为 2.19 美元和 60 美元。这里比较的是 API 输出单价，单次任务的费用还取决于实际消耗的输入和输出 token 数量。
+[^3]: 按 [DeepSeek-R1 发布公告](https://api-docs.deepseek.com/news/news250120/) 与 [OpenAI o1 定价](https://developers.openai.com/api/docs/models/o1) 计算，两者每百万输出 token 分别为 2.19 美元和 60 美元。这里比较的是 API 输出单价，单次任务的费用还取决于实际消耗的输入和输出 token 数量。
